@@ -14,7 +14,10 @@ export function parseTokenInsightHtml(html: string, url: string): AnalystRating 
     container.find(".rating-card .lookValue").first().text(),
     container.find(".review-time").first().text(),
     container.find(".rating-score").first().text(),
-    ...container.find(".score-type").toArray().map((node) => `${$(node).find("h4").text()} ${$(node).find("b").text()}`),
+    ...container
+      .find(".score-type")
+      .toArray()
+      .map((node) => `${$(node).find("h4").text()} ${$(node).find("b").text()}`),
   ].join(" ");
   return parseTokenInsightRating(text, url);
 }

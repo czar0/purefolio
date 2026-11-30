@@ -16,10 +16,14 @@ describe("Asset chart ranges", () => {
   });
 
   it("chooses the highest-ranked exact match when tickers collide", () => {
-    const coin = bestCoinMatch([
-      { id: "lookalike", symbol: "ETH", market_cap_rank: 500 },
-      { id: "ethereum", symbol: "ETH", market_cap_rank: 2 },
-    ], "ETH", "Ethereum USD");
+    const coin = bestCoinMatch(
+      [
+        { id: "lookalike", symbol: "ETH", market_cap_rank: 500 },
+        { id: "ethereum", symbol: "ETH", market_cap_rank: 2 },
+      ],
+      "ETH",
+      "Ethereum USD",
+    );
     expect(coin?.id).toBe("ethereum");
   });
 });

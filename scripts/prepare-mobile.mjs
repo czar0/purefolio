@@ -3,7 +3,11 @@ import { spawnSync } from "node:child_process";
 import { resolve } from "node:path";
 
 const root = resolve(import.meta.dirname, "..");
-const build = spawnSync("bun", ["run", "build"], { cwd: root, env: { ...process.env, PUREFOLIO_MOBILE_BUILD: "1" }, stdio: "inherit" });
+const build = spawnSync("bun", ["run", "build"], {
+  cwd: root,
+  env: { ...process.env, PUREFOLIO_MOBILE_BUILD: "1" },
+  stdio: "inherit",
+});
 if (build.status !== 0) process.exit(build.status ?? 1);
 const source = resolve(root, ".output/public");
 const destination = resolve(root, "native/www");

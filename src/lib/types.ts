@@ -1,4 +1,12 @@
-export type Way = "BUY" | "SELL" | "DEPOSIT" | "WITHDRAW" | "TRANSFER" | "DIVIDEND" | "AUTO_DIVIDEND" | "AUTO_SPLIT";
+export type Way =
+  | "BUY"
+  | "SELL"
+  | "DEPOSIT"
+  | "WITHDRAW"
+  | "TRANSFER"
+  | "DIVIDEND"
+  | "AUTO_DIVIDEND"
+  | "AUTO_SPLIT";
 export type AssetType = "CRYPTO" | "STOCK" | "ETF" | "INDEX" | "FIAT" | "OTHER";
 
 /** Every synced record carries updatedAt (ms) and an optional delete marker. */
@@ -104,5 +112,8 @@ export interface AnalystRating {
 /** Price/chart feed per asset class; chosen in Settings, stored locally. */
 export type CryptoProvider = "coingecko" | "yahoo";
 export type MarketProvider = "yahoo";
-export interface DataProviders { crypto: CryptoProvider; market: MarketProvider }
+export interface DataProviders {
+  crypto: CryptoProvider;
+  market: MarketProvider;
+}
 export const DEFAULT_PROVIDERS: DataProviders = { crypto: "yahoo", market: "yahoo" };

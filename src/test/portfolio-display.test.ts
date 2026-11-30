@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { benchmarkValue, DISPLAY_CURRENCIES, displayRate, formatDisplayAmount } from "@/lib/display-currency";
+import {
+  benchmarkValue,
+  DISPLAY_CURRENCIES,
+  displayRate,
+  formatDisplayAmount,
+} from "@/lib/display-currency";
 import { periodChange } from "@/lib/period-performance";
 import { getSettings, setSettings } from "@/hooks/use-settings";
 
@@ -7,13 +12,17 @@ describe("Shared portfolio display", () => {
   it("retains the selected 1Y period for subsequent asset views", () => {
     setSettings({ range: "1Y" });
     expect(getSettings().range).toBe("1Y");
-    expect(JSON.parse(localStorage.getItem("ledgerly-settings") ?? "{}").range).toBe("1Y");
+    expect(JSON.parse(localStorage.getItem("purefolio-settings") ?? "{}").range).toBe("1Y");
   });
   it("offers exactly EUR, USD, ETH and BTC", () => {
     expect(DISPLAY_CURRENCIES).toEqual(["EUR", "USD", "ETH", "BTC"]);
   });
   it("converts USD amounts into ETH and BTC without treating them as ISO currency codes", () => {
-    const prices = new Map([["EUR", 1.25], ["ETH-USD", 2000], ["BTC-USD", 50000]]);
+    const prices = new Map([
+      ["EUR", 1.25],
+      ["ETH-USD", 2000],
+      ["BTC-USD", 50000],
+    ]);
     expect(displayRate("EUR", prices)).toBe(0.8);
     expect(displayRate("USD", prices)).toBe(1);
     expect(displayRate("ETH", prices)).toBe(0.0005);

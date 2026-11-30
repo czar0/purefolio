@@ -1,4 +1,12 @@
-import type { AssetDetails, AssetMarketData, AssetNews, AssetProfile, AssetType, DataProviders, Quote } from "./types";
+import type {
+  AssetDetails,
+  AssetMarketData,
+  AssetNews,
+  AssetProfile,
+  AssetType,
+  DataProviders,
+  Quote,
+} from "./types";
 import { DEFAULT_PROVIDERS } from "./types";
 import { parseTokenInsightRating, tokenInsightSlug } from "./tokeninsight";
 import ethereumRatingHtml from "./data/tokeninsight-ethereum.html?raw";
@@ -18,7 +26,11 @@ async function cached<T>(key: string, ttlMs: number, fn: () => Promise<T>): Prom
   const promise = fn();
   inflight.set(key, promise);
   let value: T;
-  try { value = await promise; } finally { inflight.delete(key); }
+  try {
+    value = await promise;
+  } finally {
+    inflight.delete(key);
+  }
   if (cache.size > MAX_CACHE) cache.clear();
   cache.set(key, { at: Date.now(), value });
   return value;
@@ -46,7 +58,13 @@ interface ChartResult {
 }
 
 /** Yahoo lists newer coins under suffixed symbols when an older coin owns the ticker. */
-export const YAHOO_ALIASES: Record<string, string> = { "ARB-USD": "ARB11841-USD", "PEPE-USD": "PEPE24478-USD", "SUI-USD": "SUI20947-USD", "APT-USD": "APT21794-USD", "OP-USD": "OP-USD" };
+export const YAHOO_ALIASES: Record<string, string> = {
+  "ARB-USD": "ARB11841-USD",
+  "PEPE-USD": "PEPE24478-USD",
+  "SUI-USD": "SUI20947-USD",
+  "APT-USD": "APT21794-USD",
+  "OP-USD": "OP-USD",
+};
 
 async function chart(symbol: string, range: string, interval: string): Promise<ChartResult | null> {
   const yahooSymbol = YAHOO_ALIASES[symbol.toUpperCase()] ?? symbol;
@@ -77,18 +95,43 @@ async function fxToUsd(currency: string): Promise<number> {
   return res?.meta.regularMarketPrice ?? 1;
 }
 
-const FIAT = new Set(["USD", "EUR", "GBP", "CHF", "JPY", "CAD", "AUD", "SEK", "NOK", "DKK", "PLN", "CNY"]);
+const FIAT = new Set([
+  "USD",
+  "EUR",
+  "GBP",
+  "CHF",
+  "JPY",
+  "CAD",
+  "AUD",
+  "SEK",
+  "NOK",
+  "DKK",
+  "PLN",
+  "CNY",
+]);
 
 const isCryptoSymbol = (symbol: string) => /^[A-Z0-9.]+-USD$/i.test(symbol);
 
-export async function getQuote(symbol: string, providers: DataProviders = DEFAULT_PROVIDERS): Promise<Quote | null> {
+export async function getQuote(
+  symbol: string,
+  providers: DataProviders = DEFAULT_PROVIDERS,
+): Promise<Quote | null> {
   if (providers.crypto === "coingecko" && isCryptoSymbol(symbol)) {
     const q = (await coinGeckoQuotes([symbol])).get(symbol);
     if (q) return q;
   }
   if (FIAT.has(symbol)) {
     const rate = await fxToUsd(symbol);
-    return { symbol, name: symbol, currency: "USD", price: rate, priceUsd: rate, change: 0, changePct: 0, spark: [] };
+    return {
+      symbol,
+      name: symbol,
+      currency: "USD",
+      price: rate,
+      priceUsd: rate,
+      change: 0,
+      changePct: 0,
+      spark: [],
+    };
   }
   const res = await chart(symbol, "1d", "15m");
   const price = res?.meta.regularMarketPrice;
@@ -96,7 +139,9 @@ export async function getQuote(symbol: string, providers: DataProviders = DEFAUL
   const prev = res.meta.chartPreviousClose ?? res.meta.previousClose ?? price;
   const currency = res.meta.currency ?? "USD";
   const rate = await fxToUsd(currency);
-  const spark = (res.indicators.quote[0]?.close ?? []).filter((v): v is number => typeof v === "number");
+  const spark = (res.indicators.quote[0]?.close ?? []).filter(
+    (v): v is number => typeof v === "number",
+  );
   return {
     symbol,
     name: res.meta.shortName ?? res.meta.longName ?? symbol,
@@ -109,11 +154,19 @@ export async function getQuote(symbol: string, providers: DataProviders = DEFAUL
   };
 }
 
-export async function getQuotes(symbols: string[], providers: DataProviders = DEFAULT_PROVIDERS): Promise<Quote[]> {
+export async function getQuotes(
+  symbols: string[],
+  providers: DataProviders = DEFAULT_PROVIDERS,
+): Promise<Quote[]> {
   const unique = [...new Set(symbols)].slice(0, 60);
-  const gecko = providers.crypto === "coingecko" ? await coinGeckoQuotes(unique.filter(isCryptoSymbol)) : new Map<string, Quote>();
+  const gecko =
+    providers.crypto === "coingecko"
+      ? await coinGeckoQuotes(unique.filter(isCryptoSymbol))
+      : new Map<string, Quote>();
   // Coins CoinGecko can't price fall back to Yahoo Finance.
-  const out = await Promise.all(unique.map((s) => gecko.get(s) ?? getQuote(s, { ...providers, crypto: "yahoo" })));
+  const out = await Promise.all(
+    unique.map((s) => gecko.get(s) ?? getQuote(s, { ...providers, crypto: "yahoo" })),
+  );
   return out.filter((q): q is Quote => q !== null);
 }
 
@@ -132,7 +185,11 @@ export const RANGES = {
 } as const;
 export type RangeKey = keyof typeof RANGES;
 
-export async function getHistory(symbol: string, range: RangeKey, providers: DataProviders = DEFAULT_PROVIDERS): Promise<{ t: number; v: number }[]> {
+export async function getHistory(
+  symbol: string,
+  range: RangeKey,
+  providers: DataProviders = DEFAULT_PROVIDERS,
+): Promise<{ t: number; v: number }[]> {
   if (FIAT.has(symbol)) return [];
   if (providers.crypto === "coingecko" && isCryptoSymbol(symbol)) {
     const pts = await coinGeckoHistory(symbol, range);
@@ -188,16 +245,42 @@ export async function search(q: string): Promise<{ hits: SearchHit[]; news: Asse
       );
       if (!r.ok) return { hits: [], news: [] };
       const j = (await r.json()) as {
-        quotes?: { symbol?: string; shortname?: string; longname?: string; quoteType?: string; exchDisp?: string }[];
-        news?: { title?: string; publisher?: string; link?: string; providerPublishTime?: number; thumbnail?: { resolutions?: { url: string }[] } }[];
+        quotes?: {
+          symbol?: string;
+          shortname?: string;
+          longname?: string;
+          quoteType?: string;
+          exchDisp?: string;
+        }[];
+        news?: {
+          title?: string;
+          publisher?: string;
+          link?: string;
+          providerPublishTime?: number;
+          thumbnail?: { resolutions?: { url: string }[] };
+        }[];
       };
       const hits = (j.quotes ?? [])
-        .filter((x) => x.symbol && ["EQUITY", "ETF", "CRYPTOCURRENCY", "INDEX", "MUTUALFUND"].includes(x.quoteType ?? ""))
-        .map((x) => ({ symbol: x.symbol!, name: x.longname ?? x.shortname ?? x.symbol!, type: x.quoteType ?? "", exchange: x.exchDisp ?? "" }));
+        .filter(
+          (x) =>
+            x.symbol &&
+            ["EQUITY", "ETF", "CRYPTOCURRENCY", "INDEX", "MUTUALFUND"].includes(x.quoteType ?? ""),
+        )
+        .map((x) => ({
+          symbol: x.symbol!,
+          name: x.longname ?? x.shortname ?? x.symbol!,
+          type: x.quoteType ?? "",
+          exchange: x.exchDisp ?? "",
+        }));
       const news = (j.news ?? [])
         .filter((n) => n.title && safeUrl(n.link))
         .map((n) => {
-          const item: AssetNews = { title: n.title!, publisher: n.publisher ?? "", link: safeUrl(n.link)!, time: (n.providerPublishTime ?? 0) * 1000 };
+          const item: AssetNews = {
+            title: n.title!,
+            publisher: n.publisher ?? "",
+            link: safeUrl(n.link)!,
+            time: (n.providerPublishTime ?? 0) * 1000,
+          };
           const th = safeUrl(n.thumbnail?.resolutions?.[0]?.url);
           if (th) item.thumb = th;
           return item;
@@ -234,9 +317,21 @@ interface CoinGeckoDetails {
   };
 }
 
-export function bestCoinMatch<T extends { name?: string; symbol?: string; market_cap_rank?: number | null }>(coins: T[], ticker: string, name: string): T | undefined {
-  const matches = coins.filter((coin) => coin.symbol?.toLowerCase() === ticker.toLowerCase() || coin.name?.toLowerCase() === name.toLowerCase());
-  return [...matches].sort((a, b) => (a.market_cap_rank ?? Number.MAX_SAFE_INTEGER) - (b.market_cap_rank ?? Number.MAX_SAFE_INTEGER))[0] ?? coins[0];
+export function bestCoinMatch<
+  T extends { name?: string; symbol?: string; market_cap_rank?: number | null },
+>(coins: T[], ticker: string, name: string): T | undefined {
+  const matches = coins.filter(
+    (coin) =>
+      coin.symbol?.toLowerCase() === ticker.toLowerCase() ||
+      coin.name?.toLowerCase() === name.toLowerCase(),
+  );
+  return (
+    [...matches].sort(
+      (a, b) =>
+        (a.market_cap_rank ?? Number.MAX_SAFE_INTEGER) -
+        (b.market_cap_rank ?? Number.MAX_SAFE_INTEGER),
+    )[0] ?? coins[0]
+  );
 }
 
 async function coinGeckoDetails(name: string, symbol: string): Promise<CoinGeckoDetails | null> {
@@ -245,11 +340,15 @@ async function coinGeckoDetails(name: string, symbol: string): Promise<CoinGecko
       const ticker = symbol.replace(/-USD$/i, "").toLowerCase();
       const searchResponse = await cgFetch(`/search?query=${encodeURIComponent(ticker)}`);
       if (!searchResponse.ok) return null;
-      const found = (await searchResponse.json()) as { coins?: { id: string; name?: string; symbol?: string; market_cap_rank?: number | null }[] };
+      const found = (await searchResponse.json()) as {
+        coins?: { id: string; name?: string; symbol?: string; market_cap_rank?: number | null }[];
+      };
       const coin = bestCoinMatch(found.coins ?? [], ticker, name);
       if (!coin) return null;
-      const response = await cgFetch(`/coins/${encodeURIComponent(coin.id)}?localization=false&tickers=false&market_data=true&community_data=false&developer_data=false&sparkline=false`);
-      return response.ok ? (await response.json()) as CoinGeckoDetails : null;
+      const response = await cgFetch(
+        `/coins/${encodeURIComponent(coin.id)}?localization=false&tickers=false&market_data=true&community_data=false&developer_data=false&sparkline=false`,
+      );
+      return response.ok ? ((await response.json()) as CoinGeckoDetails) : null;
     } catch {
       return null;
     }
@@ -257,11 +356,23 @@ async function coinGeckoDetails(name: string, symbol: string): Promise<CoinGecko
 }
 
 const emptyMarket = (): AssetMarketData => ({
-  rank: null, marketCapUsd: null, marketCapChangePct: null, low24hUsd: null, high24hUsd: null,
-  volume24hUsd: null, volume24hUnits: null, circulatingSupply: null, low52wUsd: null, high52wUsd: null,
+  rank: null,
+  marketCapUsd: null,
+  marketCapChangePct: null,
+  low24hUsd: null,
+  high24hUsd: null,
+  volume24hUsd: null,
+  volume24hUnits: null,
+  circulatingSupply: null,
+  low52wUsd: null,
+  high52wUsd: null,
 });
 
-export async function getAssetDetails(symbol: string, name: string, assetType: AssetType): Promise<AssetDetails> {
+export async function getAssetDetails(
+  symbol: string,
+  name: string,
+  assetType: AssetType,
+): Promise<AssetDetails> {
   const market = emptyMarket();
   let profile: AssetProfile | null = null;
   const [chartResult, newsResult, coin] = await Promise.all([
@@ -273,7 +384,8 @@ export async function getAssetDetails(symbol: string, name: string, assetType: A
   const rate = await fxToUsd(meta?.currency ?? "USD");
   if (meta?.marketCap !== undefined) market.marketCapUsd = meta.marketCap * rate;
   if (meta?.regularMarketDayLow !== undefined) market.low24hUsd = meta.regularMarketDayLow * rate;
-  if (meta?.regularMarketDayHigh !== undefined) market.high24hUsd = meta.regularMarketDayHigh * rate;
+  if (meta?.regularMarketDayHigh !== undefined)
+    market.high24hUsd = meta.regularMarketDayHigh * rate;
   if (meta?.regularMarketVolume !== undefined) market.volume24hUnits = meta.regularMarketVolume;
   if (meta?.fiftyTwoWeekLow !== undefined) market.low52wUsd = meta.fiftyTwoWeekLow * rate;
   if (meta?.fiftyTwoWeekHigh !== undefined) market.high52wUsd = meta.fiftyTwoWeekHigh * rate;
@@ -297,46 +409,111 @@ export async function getAssetDetails(symbol: string, name: string, assetType: A
     addLink("Website", coin.links?.homepage?.[0]);
     addLink("Whitepaper", coin.links?.whitepaper);
     addLink("Blog / forum", coin.links?.official_forum_url?.[0]);
-    addLink("X (Twitter)", coin.links?.twitter_screen_name ? `https://twitter.com/${coin.links.twitter_screen_name}` : undefined);
-    addLink("Facebook", coin.links?.facebook_username ? `https://facebook.com/${coin.links.facebook_username}` : undefined);
+    addLink(
+      "X (Twitter)",
+      coin.links?.twitter_screen_name
+        ? `https://twitter.com/${coin.links.twitter_screen_name}`
+        : undefined,
+    );
+    addLink(
+      "Facebook",
+      coin.links?.facebook_username
+        ? `https://facebook.com/${coin.links.facebook_username}`
+        : undefined,
+    );
     addLink("Reddit", coin.links?.subreddit_url);
     addLink("GitHub", coin.links?.repos_url?.github?.[0]);
     profile = { description: plainText(coin.description?.en), links };
   }
   let news = newsResult.news;
   if (news.length === 0 && coin?.name && coin.name !== name) news = (await search(coin.name)).news;
-  if (news.length === 0 && name !== symbol) news = (await search(symbol.replace(/-USD$/i, ""))).news;
+  if (news.length === 0 && name !== symbol)
+    news = (await search(symbol.replace(/-USD$/i, ""))).news;
   return { news, market, profile };
 }
 
 export function getSavedAnalystRating(symbol: string, name: string) {
   const slug = tokenInsightSlug(symbol, name);
   const url = `https://tokeninsight.com/en/coins/${encodeURIComponent(slug)}/rating`;
-  const htmlText = ethereumRatingHtml.replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ");
+  const htmlText = ethereumRatingHtml
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/\s+/g, " ");
   const rating = slug === "ethereum" ? parseTokenInsightRating(htmlText, url) : null;
-  return Promise.resolve({ rating, url, error: rating ? null : "Live analyst ratings are unavailable in standalone mobile mode.", source: rating ? "saved" : null, suppliedDate: rating?.reviewDate ?? null });
+  return Promise.resolve({
+    rating,
+    url,
+    error: rating ? null : "Live analyst ratings are unavailable in standalone mobile mode.",
+    source: rating ? "saved" : null,
+    suppliedDate: rating?.reviewDate ?? null,
+  });
 }
 
 // ---------- CoinGecko crypto feed ----------
 /** CoinGecko request using COINGECKO_API_KEY when set: Demo key first, then Pro host for paid keys. */
 async function cgFetch(path: string): Promise<Response> {
   let key: string | undefined;
-  try { key = (JSON.parse(localStorage.getItem("ledgerly-settings") ?? "{}") as { coingeckoApiKey?: string }).coingeckoApiKey?.trim(); } catch { /* settings unavailable */ }
+  try {
+    key = (
+      JSON.parse(localStorage.getItem("purefolio-settings") ?? "{}") as { coingeckoApiKey?: string }
+    ).coingeckoApiKey?.trim();
+  } catch {
+    /* settings unavailable */
+  }
   if (!key) return fetch(`https://api.coingecko.com/api/v3${path}`, { headers: UA });
-  const demo = await fetch(`https://api.coingecko.com/api/v3${path}`, { headers: { ...UA, "x-cg-demo-api-key": key } });
+  const demo = await fetch(`https://api.coingecko.com/api/v3${path}`, {
+    headers: { ...UA, "x-cg-demo-api-key": key },
+  });
   if (![400, 401, 403].includes(demo.status)) return demo;
-  return fetch(`https://pro-api.coingecko.com/api/v3${path}`, { headers: { ...UA, "x-cg-pro-api-key": key } });
+  return fetch(`https://pro-api.coingecko.com/api/v3${path}`, {
+    headers: { ...UA, "x-cg-pro-api-key": key },
+  });
 }
 /** Tickers that collide with older coins on other feeds; resolved directly. */
 const COINGECKO_IDS: Record<string, string> = {
-  BTC: "bitcoin", ETH: "ethereum", USDC: "usd-coin", USDT: "tether", ARB: "arbitrum", SOL: "solana", XRP: "ripple",
-  BNB: "binancecoin", ADA: "cardano", DOGE: "dogecoin", DOT: "polkadot", AVAX: "avalanche-2", MATIC: "matic-network",
-  POL: "polygon-ecosystem-token", LINK: "chainlink", OP: "optimism", SUI: "sui", PEPE: "pepe", LTC: "litecoin",
-  ATOM: "cosmos", NEAR: "near", TRX: "tron", SGB: "songbird", FLR: "flare-networks", UNI: "uniswap", APT: "aptos",
+  BTC: "bitcoin",
+  ETH: "ethereum",
+  USDC: "usd-coin",
+  USDT: "tether",
+  ARB: "arbitrum",
+  SOL: "solana",
+  XRP: "ripple",
+  BNB: "binancecoin",
+  ADA: "cardano",
+  DOGE: "dogecoin",
+  DOT: "polkadot",
+  AVAX: "avalanche-2",
+  MATIC: "matic-network",
+  POL: "polygon-ecosystem-token",
+  LINK: "chainlink",
+  OP: "optimism",
+  SUI: "sui",
+  PEPE: "pepe",
+  LTC: "litecoin",
+  ATOM: "cosmos",
+  NEAR: "near",
+  TRX: "tron",
+  SGB: "songbird",
+  FLR: "flare-networks",
+  UNI: "uniswap",
+  APT: "aptos",
 };
 
 export function coinGeckoRangeDays(range: RangeKey): string {
-  const map: Record<RangeKey, string> = { "1H": "1", "1D": "1", "1W": "7", "1M": "30", "3M": "90", "6M": "180", YTD: "", "1Y": "365", "2Y": "730", "5Y": "1825", ALL: "max" };
+  const map: Record<RangeKey, string> = {
+    "1H": "1",
+    "1D": "1",
+    "1W": "7",
+    "1M": "30",
+    "3M": "90",
+    "6M": "180",
+    YTD: "",
+    "1Y": "365",
+    "2Y": "730",
+    "5Y": "1825",
+    ALL: "max",
+  };
   if (range === "YTD") {
     const start = Date.UTC(new Date().getUTCFullYear(), 0, 1);
     return String(Math.max(1, Math.ceil((Date.now() - start) / 86_400_000)));
@@ -350,7 +527,9 @@ async function coinGeckoTopIds(): Promise<Map<string, string>> {
     const map = new Map<string, string>();
     for (const page of [1, 2]) {
       try {
-        const r = await cgFetch(`/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=250&page=${page}`);
+        const r = await cgFetch(
+          `/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=250&page=${page}`,
+        );
         if (!r.ok) break;
         for (const c of (await r.json()) as { id: string; symbol?: string }[]) {
           const t = c.symbol?.toUpperCase();
@@ -373,7 +552,9 @@ async function coinGeckoId(symbol: string): Promise<string | null> {
     try {
       const r = await cgFetch(`/search?query=${encodeURIComponent(ticker)}`);
       if (!r.ok) return null;
-      const j = (await r.json()) as { coins?: { id: string; name?: string; symbol?: string; market_cap_rank?: number | null }[] };
+      const j = (await r.json()) as {
+        coins?: { id: string; name?: string; symbol?: string; market_cap_rank?: number | null }[];
+      };
       const exact = (j.coins ?? []).filter((c) => c.symbol?.toUpperCase() === ticker);
       return bestCoinMatch(exact, ticker, "")?.id ?? null;
     } catch {
@@ -386,14 +567,28 @@ async function coinGeckoQuotes(symbols: string[]): Promise<Map<string, Quote>> {
   const out = new Map<string, Quote>();
   if (symbols.length === 0) return out;
   const ids = new Map<string, string>();
-  await Promise.all(symbols.map(async (s) => { const id = await coinGeckoId(s); if (id) ids.set(id, s); }));
+  await Promise.all(
+    symbols.map(async (s) => {
+      const id = await coinGeckoId(s);
+      if (id) ids.set(id, s);
+    }),
+  );
   if (ids.size === 0) return out;
   const key = [...ids.keys()].sort().join(",");
   const rows = await cached(`cgq:${key}`, 60_000, async () => {
     try {
-      const r = await cgFetch(`/coins/markets?vs_currency=usd&ids=${encodeURIComponent(key)}&sparkline=true&per_page=250`);
+      const r = await cgFetch(
+        `/coins/markets?vs_currency=usd&ids=${encodeURIComponent(key)}&sparkline=true&per_page=250`,
+      );
       if (!r.ok) return null;
-      return (await r.json()) as { id: string; name?: string; current_price?: number | null; price_change_24h?: number | null; price_change_percentage_24h?: number | null; sparkline_in_7d?: { price?: number[] } }[];
+      return (await r.json()) as {
+        id: string;
+        name?: string;
+        current_price?: number | null;
+        price_change_24h?: number | null;
+        price_change_percentage_24h?: number | null;
+        sparkline_in_7d?: { price?: number[] };
+      }[];
     } catch {
       return null;
     }
@@ -403,24 +598,42 @@ async function coinGeckoQuotes(symbols: string[]): Promise<Map<string, Quote>> {
     const price = row.current_price;
     if (!symbol || typeof price !== "number") continue;
     const spark = (row.sparkline_in_7d?.price ?? []).slice(-24);
-    out.set(symbol, { symbol, name: row.name ?? symbol, currency: "USD", price, priceUsd: price, change: row.price_change_24h ?? 0, changePct: row.price_change_percentage_24h ?? 0, spark });
+    out.set(symbol, {
+      symbol,
+      name: row.name ?? symbol,
+      currency: "USD",
+      price,
+      priceUsd: price,
+      change: row.price_change_24h ?? 0,
+      changePct: row.price_change_percentage_24h ?? 0,
+      spark,
+    });
   }
   return out;
 }
 
-async function coinGeckoHistory(symbol: string, range: RangeKey): Promise<{ t: number; v: number }[]> {
+async function coinGeckoHistory(
+  symbol: string,
+  range: RangeKey,
+): Promise<{ t: number; v: number }[]> {
   const id = await coinGeckoId(symbol);
   if (!id) return [];
   const days = coinGeckoRangeDays(range);
-  const pts = await cached(`cgh:${id}:${days}`, range === "1H" || range === "1D" ? 60_000 : 10 * 60_000, async () => {
-    try {
-      const r = await cgFetch(`/coins/${encodeURIComponent(id)}/market_chart?vs_currency=usd&days=${days}`);
-      if (!r.ok) return [];
-      const j = (await r.json()) as { prices?: [number, number][] };
-      return (j.prices ?? []).filter((p) => Number.isFinite(p[1])).map(([t, v]) => ({ t, v }));
-    } catch {
-      return [];
-    }
-  });
+  const pts = await cached(
+    `cgh:${id}:${days}`,
+    range === "1H" || range === "1D" ? 60_000 : 10 * 60_000,
+    async () => {
+      try {
+        const r = await cgFetch(
+          `/coins/${encodeURIComponent(id)}/market_chart?vs_currency=usd&days=${days}`,
+        );
+        if (!r.ok) return [];
+        const j = (await r.json()) as { prices?: [number, number][] };
+        return (j.prices ?? []).filter((p) => Number.isFinite(p[1])).map(([t, v]) => ({ t, v }));
+      } catch {
+        return [];
+      }
+    },
+  );
   return range === "1H" ? pts.filter((p) => p.t >= Date.now() - 3600_000) : pts;
 }

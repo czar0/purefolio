@@ -4,12 +4,17 @@ import { resolve } from "node:path";
 
 // Package Node too, so installations need neither Node nor Bun.
 if (process.versions.bun) throw new Error("Run desktop:prepare with Node.js 22 or later, not Bun.");
-if (Number(process.versions.node.split(".")[0]) < 22) throw new Error("Desktop packaging requires Node.js 22 or later.");
+if (Number(process.versions.node.split(".")[0]) < 22)
+  throw new Error("Desktop packaging requires Node.js 22 or later.");
 const root = resolve(import.meta.dirname, "..");
 const env = { ...process.env, PUREFOLIO_LOCAL_BUILD: "1" };
 delete env["_SANDBOX"];
 delete env["DEV_SERVER__PROJECT_PATH"];
-const build = spawnSync(process.execPath, [resolve(root, "node_modules/vite/bin/vite.js"), "build"], { cwd: root, env, stdio: "inherit" });
+const build = spawnSync(
+  process.execPath,
+  [resolve(root, "node_modules/vite/bin/vite.js"), "build"],
+  { cwd: root, env, stdio: "inherit" },
+);
 if (build.status !== 0) process.exit(build.status ?? 1);
 await access(resolve(root, ".output/server/index.mjs"));
 const destination = resolve(root, ".output/desktop-runtime");
@@ -21,4 +26,6 @@ await cp(resolve(root, ".output/public"), resolve(destination, "app/public"), { 
 const executable = resolve(destination, process.platform === "win32" ? "node.exe" : "node");
 await cp(process.execPath, executable);
 if (process.platform !== "win32") await chmod(executable, 0o755);
-console.log("Prepared local Purefolio server and Node runtime. Build installers on the target OS and architecture.");
+console.log(
+  "Prepared local Purefolio server and Node runtime. Build installers on the target OS and architecture.",
+);

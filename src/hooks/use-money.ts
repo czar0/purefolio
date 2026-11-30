@@ -6,7 +6,10 @@ import { displayRate, formatDisplayAmount } from "@/lib/display-currency";
 export function useMoney() {
   const { currency, hideBalances } = useSettings();
   const q = useQuotes(["EUR", "ETH-USD", "BTC-USD"]);
-  const rate = displayRate(currency, new Map((q.data ?? []).map((quote) => [quote.symbol, quote.priceUsd])));
+  const rate = displayRate(
+    currency,
+    new Map((q.data ?? []).map((quote) => [quote.symbol, quote.priceUsd])),
+  );
   const fmt = (usd: number, opts: { hide?: boolean; sign?: boolean; compact?: boolean } = {}) => {
     if ((opts.hide ?? true) && hideBalances) return "••••";
     if (rate === null) return "—";
@@ -22,5 +25,7 @@ export function pct(v: number) {
 }
 
 export function qty(v: number) {
-  return v >= 1000 ? v.toLocaleString("en-US", { maximumFractionDigits: 2 }) : v.toLocaleString("en-US", { maximumSignificantDigits: 6 });
+  return v >= 1000
+    ? v.toLocaleString("en-US", { maximumFractionDigits: 2 })
+    : v.toLocaleString("en-US", { maximumSignificantDigits: 6 });
 }

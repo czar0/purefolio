@@ -14,7 +14,8 @@ type Tab = (typeof TABS)[number];
 export const Route = createFileRoute("/markets")({
   validateSearch: (s: Record<string, unknown>): { tab?: Tab; q?: string } => {
     const out: { tab?: Tab; q?: string } = {};
-    if (typeof s["tab"] === "string" && (TABS as readonly string[]).includes(s["tab"])) out.tab = s["tab"] as Tab;
+    if (typeof s["tab"] === "string" && (TABS as readonly string[]).includes(s["tab"]))
+      out.tab = s["tab"] as Tab;
     if (typeof s["q"] === "string") out.q = s["q"];
     return out;
   },
@@ -31,11 +32,42 @@ export const Route = createFileRoute("/markets")({
   component: Markets,
 });
 
-const INDICES: [string, string][] = [["^GSPC", "SPX"], ["^DJI", "DJI"], ["^IXIC", "NDX"], ["^FTSE", "FTSE100"], ["^STOXX50E", "SX5E"], ["^GDAXI", "DAX"], ["^N225", "N225"]];
-const LISTS: Record<Exclude<Tab, "Overview" | "Indices">, { type: AssetType; symbols: string[] }> = {
-  Crypto: { type: "CRYPTO", symbols: ["BTC-USD", "ETH-USD", "SOL-USD", "XRP-USD", "BNB-USD", "DOGE-USD", "ADA-USD", "LINK-USD", "XMR-USD", "AVAX-USD"] },
-  Stocks: { type: "STOCK", symbols: ["AAPL", "NVDA", "MSFT", "AMZN", "META", "TSLA", "GOOGL", "AMD", "NFLX", "JPM"] },
-  Funds: { type: "ETF", symbols: ["SPY", "QQQ", "VOO", "VTI", "IWDA.AS", "VWCE.DE", "EEM", "GLD", "ARKK", "TLT"] },
+const INDICES: [string, string][] = [
+  ["^GSPC", "SPX"],
+  ["^DJI", "DJI"],
+  ["^IXIC", "NDX"],
+  ["^FTSE", "FTSE100"],
+  ["^STOXX50E", "SX5E"],
+  ["^GDAXI", "DAX"],
+  ["^N225", "N225"],
+];
+const LISTS: Record<
+  Exclude<Tab, "Overview" | "Indices">,
+  { type: AssetType; symbols: string[] }
+> = {
+  Crypto: {
+    type: "CRYPTO",
+    symbols: [
+      "BTC-USD",
+      "ETH-USD",
+      "SOL-USD",
+      "XRP-USD",
+      "BNB-USD",
+      "DOGE-USD",
+      "ADA-USD",
+      "LINK-USD",
+      "XMR-USD",
+      "AVAX-USD",
+    ],
+  },
+  Stocks: {
+    type: "STOCK",
+    symbols: ["AAPL", "NVDA", "MSFT", "AMZN", "META", "TSLA", "GOOGL", "AMD", "NFLX", "JPM"],
+  },
+  Funds: {
+    type: "ETF",
+    symbols: ["SPY", "QQQ", "VOO", "VTI", "IWDA.AS", "VWCE.DE", "EEM", "GLD", "ARKK", "TLT"],
+  },
 };
 
 function Markets() {
@@ -45,14 +77,24 @@ function Markets() {
     <AppShell title="Markets">
       <div className="-mx-4 mt-3 flex gap-1 overflow-x-auto px-4 pb-1">
         {TABS.map((t) => (
-          <Link key={t} to="/markets" search={{ tab: t }} className={cn("shrink-0 rounded-full px-4 py-1.5 text-sm font-bold", t === tab ? "bg-secondary" : "text-muted-foreground")}>
+          <Link
+            key={t}
+            to="/markets"
+            search={{ tab: t }}
+            className={cn(
+              "shrink-0 rounded-full px-4 py-1.5 text-sm font-bold",
+              t === tab ? "bg-secondary" : "text-muted-foreground",
+            )}
+          >
             {t}
           </Link>
         ))}
       </div>
       {q !== undefined && (
         <Card className="mt-4 p-4">
-          <AssetSearch onPick={(a) => void navigate({ to: "/asset/$id", params: { id: a.symbol } })} />
+          <AssetSearch
+            onPick={(a) => void navigate({ to: "/asset/$id", params: { id: a.symbol } })}
+          />
         </Card>
       )}
       {(tab === "Overview" || tab === "Indices") && <IndexCards />}
@@ -83,9 +125,15 @@ function IndexCards() {
           <Link key={sym} to="/asset/$id" params={{ id: sym }} className="w-32 shrink-0">
             <Card className="p-3 hover:bg-accent/50">
               <p className="text-xs font-bold">{label}</p>
-              <p className="tabular text-sm">{d ? d.price.toLocaleString("en-US", { maximumFractionDigits: 2 }) : "—"}</p>
+              <p className="tabular text-sm">
+                {d ? d.price.toLocaleString("en-US", { maximumFractionDigits: 2 }) : "—"}
+              </p>
               {d && <Change pctValue={d.changePct} />}
-              <Sparkline data={d?.spark ?? []} up={(d?.changePct ?? 0) >= 0} className="mt-2 h-8 w-full" />
+              <Sparkline
+                data={d?.spark ?? []}
+                up={(d?.changePct ?? 0) >= 0}
+                className="mt-2 h-8 w-full"
+              />
               <span className="sr-only">{d ? fmt(d.priceUsd, { hide: false }) : ""}</span>
             </Card>
           </Link>
@@ -104,10 +152,16 @@ export function QuoteList({ symbols, type }: { symbols: string[]; type?: AssetTy
       {symbols.map((s) => {
         const d = q.data?.find((x) => x.symbol === s);
         if (!d) return null;
-        const t: AssetType = type ?? (s.endsWith("-USD") ? "CRYPTO" : s.startsWith("^") ? "INDEX" : "STOCK");
+        const t: AssetType =
+          type ?? (s.endsWith("-USD") ? "CRYPTO" : s.startsWith("^") ? "INDEX" : "STOCK");
         const ticker = tickerOf(s, t);
         return (
-          <Link key={s} to="/asset/$id" params={{ id: s }} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 hover:bg-accent/50">
+          <Link
+            key={s}
+            to="/asset/$id"
+            params={{ id: s }}
+            className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 hover:bg-accent/50"
+          >
             <AssetIcon ticker={ticker} type={t} />
             <div className="min-w-0">
               <p className="truncate font-bold">{ticker}</p>

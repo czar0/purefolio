@@ -28,11 +28,11 @@ export function subscribeSync(fn: (s: SyncStatus) => void) {
 }
 
 function deviceId(): string {
-  let id = localStorage.getItem("ledgerly-device");
+  let id = localStorage.getItem("purefolio-device");
   if (!id) {
-    id = "ldg-" + crypto.randomUUID().replace(/-/g, "").slice(0, 20);
-    localStorage.setItem("ledgerly-device", id);
+    id = "pfo-" + crypto.randomUUID().replace(/-/g, "").slice(0, 20);
   }
+  localStorage.setItem("purefolio-device", id);
   return id;
 }
 export function myName() {
@@ -41,15 +41,23 @@ export function myName() {
 
 async function sendAll(c: DataConnection) {
   for (const t of SYNC_TABLES) {
-    const rows = await (db[t] as unknown as { toArray(): Promise<{ id: string; updatedAt: number }[]> }).toArray();
-    for (let i = 0; i < rows.length; i += 500) c.send({ kind: "rows", table: t, rows: rows.slice(i, i + 500) } satisfies Msg);
+    const rows = await (
+      db[t] as unknown as { toArray(): Promise<{ id: string; updatedAt: number }[]> }
+    ).toArray();
+    for (let i = 0; i < rows.length; i += 500)
+      c.send({ kind: "rows", table: t, rows: rows.slice(i, i + 500) } satisfies Msg);
   }
 }
 
 function attach(c: DataConnection, initiator: boolean, token?: string) {
   let trusted = false;
   c.on("open", () => {
-    c.send({ kind: "hello", peerId: status.myPeerId, name: myName(), ...(token ? { token } : {}) } satisfies Msg);
+    c.send({
+      kind: "hello",
+      peerId: status.myPeerId,
+      name: myName(),
+      ...(token ? { token } : {}),
+    } satisfies Msg);
   });
   c.on("data", async (raw) => {
     const m = raw as Msg;
@@ -63,14 +71,21 @@ function attach(c: DataConnection, initiator: boolean, token?: string) {
       }
       if (validToken) pairingToken = null;
       trusted = true;
-      await db.devices.put({ peerId: c.peer, name: m.name, pairedAt: known?.pairedAt ?? Date.now(), lastSeen: Date.now() });
+      await db.devices.put({
+        peerId: c.peer,
+        name: m.name,
+        pairedAt: known?.pairedAt ?? Date.now(),
+        lastSeen: Date.now(),
+      });
       conns.set(c.peer, c);
       setStatus({});
       await sendAll(c);
     } else if (m.kind === "rows" && trusted) {
       await mergeRemote(m.table, m.rows);
     } else if (m.kind === "reject") {
-      setStatus({ error: "The other device didn't accept this link. Show a fresh QR code and scan again." });
+      setStatus({
+        error: "The other device didn't accept this link. Show a fresh QR code and scan again.",
+      });
       c.close();
     }
   });
@@ -96,10 +111,16 @@ export async function startSync() {
   });
   peer.on("connection", (c) => attach(c, false));
   peer.on("error", (e) => {
-    if ((e as { type?: string }).type !== "peer-unavailable") setStatus({ error: "Sync is offline right now." });
+    if ((e as { type?: string }).type !== "peer-unavailable")
+      setStatus({ error: "Sync is offline right now." });
   });
   onLocalChange((table, rows) => {
-    for (const c of conns.values()) c.send({ kind: "rows", table, rows: rows as { id: string; updatedAt: number }[] } satisfies Msg);
+    for (const c of conns.values())
+      c.send({
+        kind: "rows",
+        table,
+        rows: rows as { id: string; updatedAt: number }[],
+      } satisfies Msg);
   });
   // Retry known devices periodically while the app is open.
   setInterval(async () => {
@@ -115,13 +136,13 @@ export function connectTo(peerId: string, token?: string) {
 /** QR payload for pairing: this device id + a one-time token. */
 export function newPairingPayload(): string {
   pairingToken = crypto.randomUUID();
-  return JSON.stringify({ app: "ledgerly", peer: status.myPeerId, token: pairingToken });
+  return JSON.stringify({ app: "purefolio", peer: status.myPeerId, token: pairingToken });
 }
 
 export function pairFromPayload(text: string): boolean {
   try {
     const p = JSON.parse(text) as { app?: string; peer?: string; token?: string };
-    if (p.app !== "ledgerly" || !p.peer || !p.token) return false;
+    if (p.app !== "purefolio" || !p.peer || !p.token) return false;
     connectTo(p.peer, p.token);
     return true;
   } catch {

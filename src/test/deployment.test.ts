@@ -22,19 +22,35 @@ describe("local deployment configuration", () => {
   });
 
   it("selects a standalone Node server for desktop builds", async () => {
-        vi.stubEnv("DEV_SERVER__PROJECT_PATH", "");
+    vi.stubEnv("DEV_SERVER__PROJECT_PATH", "");
     vi.stubEnv("PUREFOLIO_LOCAL_BUILD", "1");
     const { default: configuration } = await import("../../vite.config");
-    const resolved = await configuration({ command: "build", mode: "production", isPreview: false });
-    expect(resolved.plugins?.some((plugin) => typeof plugin === "object" && plugin?.name === "nitro")).toBe(true);
+    const resolved = await configuration({
+      command: "build",
+      mode: "production",
+      isPreview: false,
+    });
+    expect(
+      resolved.plugins
+        ?.flat(Infinity)
+        .some((plugin) => typeof plugin === "object" && plugin?.name === "nitro:init"),
+    ).toBe(true);
   });
 
   it("keeps Docker output in the directory copied by its image", async () => {
-        vi.stubEnv("DEV_SERVER__PROJECT_PATH", "");
+    vi.stubEnv("DEV_SERVER__PROJECT_PATH", "");
     vi.stubEnv("PUREFOLIO_LOCAL_BUILD", "");
     const { default: configuration } = await import("../../vite.config");
-    const resolved = await configuration({ command: "build", mode: "production", isPreview: false });
-    expect(resolved.plugins?.some((plugin) => typeof plugin === "object" && plugin?.name === "nitro")).toBe(true);
+    const resolved = await configuration({
+      command: "build",
+      mode: "production",
+      isPreview: false,
+    });
+    expect(
+      resolved.plugins
+        ?.flat(Infinity)
+        .some((plugin) => typeof plugin === "object" && plugin?.name === "nitro:init"),
+    ).toBe(true);
   });
 });
 

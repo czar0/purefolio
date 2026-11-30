@@ -16,9 +16,20 @@ export interface Settings {
   providers: DataProviders;
   coingeckoApiKey: string;
 }
-const KEY = "ledgerly-settings";
-const YAHOO_DEFAULT_MIGRATION = "ledgerly-yahoo-provider-default";
-const DEFAULTS: Settings = { theme: "system", currency: "USD", range: "1M", hideBalances: false, portfolioId: "all", deviceName: "", includeCashInTotal: false, countNegativeTransactions: true, providers: DEFAULT_PROVIDERS, coingeckoApiKey: "" };
+const KEY = "purefolio-settings";
+const YAHOO_DEFAULT_MIGRATION = "purefolio-yahoo-provider-default";
+const DEFAULTS: Settings = {
+  theme: "system",
+  currency: "USD",
+  range: "1M",
+  hideBalances: false,
+  portfolioId: "all",
+  deviceName: "",
+  includeCashInTotal: false,
+  countNegativeTransactions: true,
+  providers: DEFAULT_PROVIDERS,
+  coingeckoApiKey: "",
+};
 
 let current: Settings = DEFAULTS;
 let loaded = false;
@@ -38,14 +49,17 @@ function load() {
       localStorage.setItem(YAHOO_DEFAULT_MIGRATION, "1");
     }
     current = { ...DEFAULTS, ...saved, providers };
-    if (migrateToYahoo) localStorage.setItem(KEY, JSON.stringify(current));
+    if (migrateToYahoo || !localStorage.getItem(KEY))
+      localStorage.setItem(KEY, JSON.stringify(current));
   } catch {
     current = DEFAULTS;
   }
 }
 
 export function applyTheme(theme: Theme) {
-  const dark = theme === "dark" || (theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+  const dark =
+    theme === "dark" ||
+    (theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
   document.documentElement.classList.toggle("dark", dark);
 }
 

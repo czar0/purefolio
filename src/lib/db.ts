@@ -7,7 +7,7 @@ class AppDB extends Dexie {
   watchlist!: Table<WatchItem, string>;
   devices!: Table<Device, string>;
   constructor() {
-    super("ledgerly");
+    super("purefolio");
     this.version(1).stores({
       portfolios: "id, updatedAt",
       transactions: "id, portfolioId, symbol, updatedAt, importKey",
@@ -31,7 +31,10 @@ export function onLocalChange(fn: Listener) {
 export const uid = () => crypto.randomUUID();
 
 /** Local write: stamps updatedAt and tells the sync layer. */
-export async function save<T extends { id: string; updatedAt: number }>(table: SyncTable, rows: T[]) {
+export async function save<T extends { id: string; updatedAt: number }>(
+  table: SyncTable,
+  rows: T[],
+) {
   const now = Date.now();
   const stamped = rows.map((r) => ({ ...r, updatedAt: now }));
   await (db[table] as unknown as Table<T, string>).bulkPut(stamped);
@@ -39,9 +42,15 @@ export async function save<T extends { id: string; updatedAt: number }>(table: S
 }
 
 export async function remove(table: SyncTable, ids: string[]) {
-  const t = db[table] as unknown as Table<{ id: string; updatedAt: number; deleted?: boolean }, string>;
+  const t = db[table] as unknown as Table<
+    { id: string; updatedAt: number; deleted?: boolean },
+    string
+  >;
   const rows = (await t.bulkGet(ids)).filter((r): r is NonNullable<typeof r> => !!r);
-  await save(table, rows.map((r) => ({ ...r, deleted: true })));
+  await save(
+    table,
+    rows.map((r) => ({ ...r, deleted: true })),
+  );
 }
 
 /** Remote merge: last write wins per record. Returns nothing to rebroadcast. */

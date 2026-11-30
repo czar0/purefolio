@@ -22,7 +22,13 @@ export const Route = createFileRoute("/following")({
 });
 
 function Following() {
-  const list = useLiveQuery(async () => (await db.watchlist.toArray()).filter((w) => !w.deleted).sort((a, b) => a.ticker.localeCompare(b.ticker)), []);
+  const list = useLiveQuery(
+    async () =>
+      (await db.watchlist.toArray())
+        .filter((w) => !w.deleted)
+        .sort((a, b) => a.ticker.localeCompare(b.ticker)),
+    [],
+  );
   const q = useQuotes((list ?? []).map((w) => w.symbol));
   const { fmt } = useMoney();
   return (
@@ -43,15 +49,30 @@ function Following() {
             {(list ?? []).map((w) => {
               const d = q.data?.find((x) => x.symbol === w.symbol);
               return (
-                <Link key={w.id} to="/asset/$id" params={{ id: w.symbol }} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 hover:bg-accent/50">
+                <Link
+                  key={w.id}
+                  to="/asset/$id"
+                  params={{ id: w.symbol }}
+                  className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 hover:bg-accent/50"
+                >
                   <AssetIcon ticker={w.ticker} type={w.assetType} />
                   <div className="min-w-0">
                     <p className="truncate font-bold">{w.ticker}</p>
                     <p className="truncate text-xs text-muted-foreground">{w.name}</p>
                   </div>
                   <div className="text-right">
-                    <p className="tabular font-bold">{d ? fmt(d.priceUsd, { hide: false }) : "—"}</p>
-                    {d && <Change value={fmt(d.change * (d.priceUsd / (d.price || 1)), { hide: false, sign: true })} pctValue={d.changePct} />}
+                    <p className="tabular font-bold">
+                      {d ? fmt(d.priceUsd, { hide: false }) : "—"}
+                    </p>
+                    {d && (
+                      <Change
+                        value={fmt(d.change * (d.priceUsd / (d.price || 1)), {
+                          hide: false,
+                          sign: true,
+                        })}
+                        pctValue={d.changePct}
+                      />
+                    )}
                   </div>
                 </Link>
               );

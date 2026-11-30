@@ -8,8 +8,8 @@
     "build": "vite build",
     "build:dev": "vite build --mode development",
     "preview": "vite preview",
-    "lint": "eslint .",
-    "format": "prettier --write .",
+    "lint": "eslint src scripts *.js *.ts",
+    "format": "prettier --write \"{src,scripts}/**/*.{ts,tsx,js,mjs,css,html,json,md}\" \"*.{json,js,mjs,ts,yml,yaml,md}\"",
     "test": "vitest run",
     "test:watch": "vitest",
     "mobile:add:android": "cap add android",
@@ -22,13 +22,15 @@
     "mobile:ios": "cap open ios",
     "desktop:prepare": "node scripts/prepare-desktop.mjs",
     "desktop:dev": "tauri dev",
-    "desktop:build": "tauri build"
+    "desktop:build": "tauri build",
+    "format:check": "prettier --check \"{src,scripts}/**/*.{ts,tsx,js,mjs,css,html,json,md}\" \"*.{json,js,mjs,ts,yml,yaml,md}\""
   },
   "overrides": {
     "rolldown": "1.2.1",
     "shell-quote": ">=1.11.0"
   },
   "dependencies": {
+    "@capacitor/barcode-scanner": "^3.1.5",
     "@hookform/resolvers": "^5.2.2",
     "@radix-ui/react-accordion": "^1.2.12",
     "@radix-ui/react-alert-dialog": "^1.1.15",

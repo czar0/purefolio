@@ -34,14 +34,19 @@ export function useTransactions(): Transaction[] | undefined {
   const { portfolioId } = useSettings();
   return useLiveQuery(async () => {
     const all = await db.transactions.toArray();
-    return all.filter((t) => !t.deleted && (portfolioId === "all" || t.portfolioId === portfolioId));
+    return all.filter(
+      (t) => !t.deleted && (portfolioId === "all" || t.portfolioId === portfolioId),
+    );
   }, [portfolioId]);
 }
 
 export function usePortfolio() {
   const allTxs = useTransactions();
   const { countNegativeTransactions } = useSettings();
-  const txs = useMemo(() => allTxs && countedTransactions(allTxs, countNegativeTransactions), [allTxs, countNegativeTransactions]);
+  const txs = useMemo(
+    () => allTxs && countedTransactions(allTxs, countNegativeTransactions),
+    [allTxs, countNegativeTransactions],
+  );
   const symbols = useMemo(() => {
     const s = new Set<string>(["EUR"]);
     txs?.forEach((t) => {
@@ -53,8 +58,14 @@ export function usePortfolio() {
   }, [txs]);
   const quotesQ = useQuotes(symbols);
   const benchmarksQ = useQuotes(["EUR", "ETH-USD", "BTC-USD"]);
-  const quotes = useMemo(() => new Map([...(quotesQ.data ?? []), ...(benchmarksQ.data ?? [])].map((q) => [q.symbol, q])), [quotesQ.data, benchmarksQ.data]);
-  const fx = useMemo(() => (c: string) => (c === "USD" ? 1 : (quotes.get(currencySymbol(c))?.priceUsd ?? 1)), [quotes]);
+  const quotes = useMemo(
+    () => new Map([...(quotesQ.data ?? []), ...(benchmarksQ.data ?? [])].map((q) => [q.symbol, q])),
+    [quotesQ.data, benchmarksQ.data],
+  );
+  const fx = useMemo(
+    () => (c: string) => (c === "USD" ? 1 : (quotes.get(currencySymbol(c))?.priceUsd ?? 1)),
+    [quotes],
+  );
 
   const holdings: ValuedHolding[] = useMemo(() => {
     if (!txs) return [];
@@ -66,7 +77,14 @@ export function usePortfolio() {
         const valueUsd = priceUsd * h.quantity;
         const changePct = q?.changePct ?? 0;
         const dayChangeUsd = valueUsd - valueUsd / (1 + changePct / 100);
-        const v: ValuedHolding = { ...h, priceUsd, valueUsd, changePct, dayChangeUsd, unrealizedUsd: h.costUsd > 0 ? valueUsd - h.costUsd : 0 };
+        const v: ValuedHolding = {
+          ...h,
+          priceUsd,
+          valueUsd,
+          changePct,
+          dayChangeUsd,
+          unrealizedUsd: h.costUsd > 0 ? valueUsd - h.costUsd : 0,
+        };
         if (q) v.quote = q;
         return v;
       })

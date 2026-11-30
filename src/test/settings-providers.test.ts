@@ -12,10 +12,15 @@ describe("market provider settings", () => {
   });
 
   it("moves an existing CoinGecko setup back to Yahoo once", async () => {
-    localStorage.setItem("ledgerly-settings", JSON.stringify({ providers: { crypto: "coingecko", market: "yahoo" } }));
+    localStorage.setItem(
+      "purefolio-settings",
+      JSON.stringify({ providers: { crypto: "coingecko", market: "yahoo" } }),
+    );
     const { getSettings } = await import("@/hooks/use-settings");
     expect(getSettings().providers.crypto).toBe("yahoo");
-    expect(JSON.parse(localStorage.getItem("ledgerly-settings") ?? "{}").providers.crypto).toBe("yahoo");
+    expect(JSON.parse(localStorage.getItem("purefolio-settings") ?? "{}").providers.crypto).toBe(
+      "yahoo",
+    );
   });
 
   it("keeps CoinGecko when the user selects it after the migration", async () => {

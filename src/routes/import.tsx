@@ -7,7 +7,11 @@ import { AppShell } from "@/components/app/AppShell";
 import { AssetIcon, Card, SectionTitle } from "@/components/app/bits";
 import { Button } from "@/components/ui/button";
 import { db, save, uid } from "@/lib/db";
-import { parsePortfolioRows, preparePortfolioImport, type ImportedTx } from "@/lib/portfolio-import";
+import {
+  parsePortfolioRows,
+  preparePortfolioImport,
+  type ImportedTx,
+} from "@/lib/portfolio-import";
 import { computeHoldings } from "@/lib/holdings";
 import { qty } from "@/hooks/use-money";
 import { setSettings, useSettings } from "@/hooks/use-settings";
@@ -16,9 +20,15 @@ export const Route = createFileRoute("/import")({
   head: () => ({
     meta: [
       { title: "Import portfolio — Purefolio" },
-      { name: "description", content: "Import transactions from an Excel or CSV portfolio export." },
+      {
+        name: "description",
+        content: "Import transactions from an Excel or CSV portfolio export.",
+      },
       { property: "og:title", content: "Import portfolio — Purefolio" },
-      { property: "og:description", content: "Import transactions from an Excel or CSV portfolio export." },
+      {
+        property: "og:description",
+        content: "Import transactions from an Excel or CSV portfolio export.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -29,8 +39,16 @@ export const Route = createFileRoute("/import")({
 function ImportPage() {
   const navigate = useNavigate();
   const { portfolioId } = useSettings();
-  const portfolios = useLiveQuery(async () => (await db.portfolios.toArray()).filter((p) => !p.deleted), []);
-  const [parsed, setParsed] = useState<{ txs: ImportedTx[]; skipped: number; name: string; file: string } | null>(null);
+  const portfolios = useLiveQuery(
+    async () => (await db.portfolios.toArray()).filter((p) => !p.deleted),
+    [],
+  );
+  const [parsed, setParsed] = useState<{
+    txs: ImportedTx[];
+    skipped: number;
+    name: string;
+    file: string;
+  } | null>(null);
   const [target, setTarget] = useState<string>(portfolioId === "all" ? "new" : portfolioId);
   const [busy, setBusy] = useState(false);
 
@@ -55,26 +73,42 @@ function ImportPage() {
   };
 
   const assets = parsed
-    ? computeHoldings(parsed.txs.map((t, i) => ({ ...t, id: String(i), updatedAt: 0, portfolioId: "preview" })), () => 1)
-      .map((h) => ({ ticker: h.ticker, type: h.assetType, net: h.quantity, n: parsed.txs.filter((t) => t.symbol === h.symbol || t.quoteCurrency === h.ticker || t.feeCurrency === h.ticker).length }))
-      .sort((a, b) => b.n - a.n)
+    ? computeHoldings(
+        parsed.txs.map((t, i) => ({ ...t, id: String(i), updatedAt: 0, portfolioId: "preview" })),
+        () => 1,
+      )
+        .map((h) => ({
+          ticker: h.ticker,
+          type: h.assetType,
+          net: h.quantity,
+          n: parsed.txs.filter(
+            (t) =>
+              t.symbol === h.symbol || t.quoteCurrency === h.ticker || t.feeCurrency === h.ticker,
+          ).length,
+        }))
+        .sort((a, b) => b.n - a.n)
     : [];
 
   const commit = async () => {
     if (!parsed) return;
     setBusy(true);
     try {
-    let pid = target;
-    if (pid === "new") {
-      pid = uid();
-      await save("portfolios", [{ id: pid, name: parsed.name, updatedAt: 0 }]);
-    }
-    const existing = await db.transactions.where("portfolioId").equals(pid).toArray();
-    const { fresh, repaired } = preparePortfolioImport(parsed.txs, existing);
-    await save("transactions", [...fresh.map((t) => ({ ...t, id: uid(), updatedAt: 0, portfolioId: pid })), ...repaired]);
-    setSettings({ portfolioId: pid });
-    toast.success(`Imported ${fresh.length} transactions${repaired.length ? `, corrected ${repaired.length} transactions` : ""}${parsed.txs.length - fresh.length - repaired.length ? `, skipped ${parsed.txs.length - fresh.length - repaired.length} already imported` : ""}`);
-    void navigate({ to: "/portfolio" });
+      let pid = target;
+      if (pid === "new") {
+        pid = uid();
+        await save("portfolios", [{ id: pid, name: parsed.name, updatedAt: 0 }]);
+      }
+      const existing = await db.transactions.where("portfolioId").equals(pid).toArray();
+      const { fresh, repaired } = preparePortfolioImport(parsed.txs, existing);
+      await save("transactions", [
+        ...fresh.map((t) => ({ ...t, id: uid(), updatedAt: 0, portfolioId: pid })),
+        ...repaired,
+      ]);
+      setSettings({ portfolioId: pid });
+      toast.success(
+        `Imported ${fresh.length} transactions${repaired.length ? `, corrected ${repaired.length} transactions` : ""}${parsed.txs.length - fresh.length - repaired.length ? `, skipped ${parsed.txs.length - fresh.length - repaired.length} already imported` : ""}`,
+      );
+      void navigate({ to: "/portfolio" });
     } catch {
       toast.error("Import could not be saved. Please try again.");
     } finally {
@@ -84,12 +118,20 @@ function ImportPage() {
 
   return (
     <AppShell title="Import portfolio">
-      <p className="mt-5 text-sm text-muted-foreground">Export your portfolio (Excel or CSV), then pick the file here. Nothing leaves this device.</p>
+      <p className="mt-5 text-sm text-muted-foreground">
+        Export your portfolio (Excel or CSV), then pick the file here. Nothing leaves this device.
+      </p>
       <label className="mt-4 flex cursor-pointer flex-col items-center rounded-2xl border-2 border-dashed border-border p-8 text-center hover:bg-accent/40">
         <FileSpreadsheet className="h-8 w-8 text-muted-foreground" />
         <span className="mt-2 font-bold">{parsed ? parsed.file : "Choose a file"}</span>
         <span className="text-xs text-muted-foreground">.xlsx or .csv</span>
-        <input type="file" accept=".xlsx,.xls,.csv" className="sr-only" aria-label="portfolio export file" onChange={(e) => e.target.files?.[0] && void onFile(e.target.files[0])} />
+        <input
+          type="file"
+          accept=".xlsx,.xls,.csv"
+          className="sr-only"
+          aria-label="portfolio export file"
+          onChange={(e) => e.target.files?.[0] && void onFile(e.target.files[0])}
+        />
       </label>
 
       {parsed && (
@@ -98,12 +140,25 @@ function ImportPage() {
           <Card className="p-4 text-sm">
             <p>
               <b>{parsed.txs.length}</b> transactions across <b>{assets.length}</b> assets
-              {parsed.skipped > 0 && <span className="text-muted-foreground"> · {parsed.skipped} invalid or ambiguous rows skipped</span>}
+              {parsed.skipped > 0 && (
+                <span className="text-muted-foreground">
+                  {" "}
+                  · {parsed.skipped} invalid or ambiguous rows skipped
+                </span>
+              )}
             </p>
-            <label className="mt-3 block text-xs font-semibold text-muted-foreground" htmlFor="target">
+            <label
+              className="mt-3 block text-xs font-semibold text-muted-foreground"
+              htmlFor="target"
+            >
               Import into
             </label>
-            <select id="target" value={target} onChange={(e) => setTarget(e.target.value)} className="mt-1 h-9 w-full rounded-md border border-input bg-background px-2">
+            <select
+              id="target"
+              value={target}
+              onChange={(e) => setTarget(e.target.value)}
+              className="mt-1 h-9 w-full rounded-md border border-input bg-background px-2"
+            >
               <option value="new">New portfolio “{parsed.name}”</option>
               {(portfolios ?? []).map((p) => (
                 <option key={p.id} value={p.id}>
@@ -114,7 +169,10 @@ function ImportPage() {
           </Card>
           <Card className="mt-3 divide-y divide-border">
             {assets.slice(0, 30).map((a) => (
-              <div key={a.ticker + a.type} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-4 py-2.5 text-sm">
+              <div
+                key={a.ticker + a.type}
+                className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-4 py-2.5 text-sm"
+              >
                 <AssetIcon ticker={a.ticker} type={a.type} size={28} />
                 <span className="truncate font-bold">{a.ticker}</span>
                 <span className="tabular text-xs text-muted-foreground">

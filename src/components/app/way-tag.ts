@@ -23,10 +23,25 @@ export const WAY_SOLID: Record<Way, string> = {
 };
 
 export const ENDPOINT_LABELS: Record<string, string> = {
-  EXCHANGE: "Exchange", MY_WALLET: "My Wallet", OTHER_WALLET: "Other Wallet (not yours)", AIRDROP: "Airdrop",
-  MINING: "Mining", FORK: "Fork", DIVIDENDS: "Dividends / Staking", OTHER: "Other / Unknown",
+  EXCHANGE: "Exchange",
+  MY_WALLET: "My Wallet",
+  OTHER_WALLET: "Other Wallet (not yours)",
+  AIRDROP: "Airdrop",
+  MINING: "Mining",
+  FORK: "Fork",
+  DIVIDENDS: "Dividends / Staking",
+  OTHER: "Other / Unknown",
 };
-export const FROM_OPTIONS = ["EXCHANGE", "MY_WALLET", "OTHER_WALLET", "AIRDROP", "MINING", "FORK", "DIVIDENDS", "OTHER"];
+export const FROM_OPTIONS = [
+  "EXCHANGE",
+  "MY_WALLET",
+  "OTHER_WALLET",
+  "AIRDROP",
+  "MINING",
+  "FORK",
+  "DIVIDENDS",
+  "OTHER",
+];
 export const TO_OPTIONS = ["EXCHANGE", "MY_WALLET", "OTHER_WALLET", "OTHER"];
 const OWNED = new Set(["EXCHANGE", "MY_WALLET"]);
 /** Direction implied by the From/To picker. */

@@ -11,17 +11,7 @@ async function writeImage(path, width, height = width) {
   await mkdir(dirname(destination), { recursive: true });
   const result = spawnSync(
     "sips",
-    [
-      "-s",
-      "format",
-      "png",
-      "-z",
-      String(height),
-      String(width),
-      source,
-      "--out",
-      destination,
-    ],
+    ["-s", "format", "png", "-z", String(height), String(width), source, "--out", destination],
     { stdio: "ignore" },
   );
   if (result.status !== 0) {
@@ -37,10 +27,7 @@ for (const [density, size] of Object.entries({
   xxxhdpi: 192,
 })) {
   for (const suffix of ["", "_round", "_foreground"]) {
-    await writeImage(
-      `android/app/src/main/res/mipmap-${density}/ic_launcher${suffix}.png`,
-      size,
-    );
+    await writeImage(`android/app/src/main/res/mipmap-${density}/ic_launcher${suffix}.png`, size);
   }
 }
 
@@ -61,19 +48,13 @@ for (const [path, [width, height]] of Object.entries(androidSplash)) {
   await writeImage(`android/app/src/main/res/${path}`, width, height);
 }
 
-await writeImage(
-  "ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png",
-  1024,
-);
+await writeImage("ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png", 1024);
 for (const [size, name] of [
   [2732, "splash-2732x2732.png"],
   [1366, "splash-2732x2732-1.png"],
   [911, "splash-2732x2732-2.png"],
 ]) {
-  await writeImage(
-    `ios/App/App/Assets.xcassets/Splash.imageset/${name}`,
-    size,
-  );
+  await writeImage(`ios/App/App/Assets.xcassets/Splash.imageset/${name}`, size);
 }
 
 console.log("Generated Android and iOS app icons and splash assets.");

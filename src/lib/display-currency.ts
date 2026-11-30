@@ -1,7 +1,10 @@
 export const DISPLAY_CURRENCIES = ["EUR", "USD", "ETH", "BTC"] as const;
 export type DisplayCurrency = (typeof DISPLAY_CURRENCIES)[number];
 
-export function displayRate(currency: DisplayCurrency, prices: ReadonlyMap<string, number>): number | null {
+export function displayRate(
+  currency: DisplayCurrency,
+  prices: ReadonlyMap<string, number>,
+): number | null {
   if (currency === "USD") return 1;
   const price = prices.get(currency === "EUR" ? "EUR" : `${currency}-USD`);
   return price && Number.isFinite(price) && price > 0 ? 1 / price : null;
@@ -21,6 +24,10 @@ export function formatDisplayAmount(value: number, currency: DisplayCurrency, co
 }
 
 /** Convert a historical USD value to today's USD-equivalent of its historical denomination. */
-export function benchmarkValue(valueUsd: number, historicPrice: number | undefined, currentPrice: number) {
-  return historicPrice && historicPrice > 0 ? valueUsd / historicPrice * currentPrice : valueUsd;
+export function benchmarkValue(
+  valueUsd: number,
+  historicPrice: number | undefined,
+  currentPrice: number,
+) {
+  return historicPrice && historicPrice > 0 ? (valueUsd / historicPrice) * currentPrice : valueUsd;
 }

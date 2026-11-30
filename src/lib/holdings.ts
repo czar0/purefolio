@@ -29,13 +29,23 @@ export function computeHoldings(txs: Transaction[], fx: FxToUsd): Holding[] {
   for (const t of sorted) {
     let h = map.get(t.symbol);
     if (!h) {
-      h = { symbol: t.symbol, ticker: t.ticker, name: t.name, assetType: t.assetType, quantity: 0, costUsd: 0, realizedUsd: 0 };
+      h = {
+        symbol: t.symbol,
+        ticker: t.ticker,
+        name: t.name,
+        assetType: t.assetType,
+        quantity: 0,
+        costUsd: 0,
+        realizedUsd: 0,
+      };
       map.set(t.symbol, h);
     }
     const avg = h.quantity > EPS ? h.costUsd / h.quantity : 0;
     const quoteUsd = (t.quoteAmount ?? 0) * fx(t.quoteCurrency ?? "USD");
     const feeUsd =
-      t.feeAmount && t.feeCurrency && t.feeCurrency === t.quoteCurrency ? t.feeAmount * fx(t.feeCurrency) : 0;
+      t.feeAmount && t.feeCurrency && t.feeCurrency === t.quoteCurrency
+        ? t.feeAmount * fx(t.feeCurrency)
+        : 0;
     switch (t.way) {
       case "BUY":
         h.quantity += t.amount;
@@ -88,11 +98,22 @@ export function computeHoldings(txs: Transaction[], fx: FxToUsd): Holding[] {
 export function quantityAt(txs: Transaction[], symbol: string, time: number): number {
   let q = 0;
   for (const t of transactionLegs(txs)) {
-    if ((t.way === "TRANSFER" && t.transferDirection === "INTERNAL") || t.deleted || t.symbol !== symbol || Date.parse(t.date) > time) continue;
+    if (
+      (t.way === "TRANSFER" && t.transferDirection === "INTERNAL") ||
+      t.deleted ||
+      t.symbol !== symbol ||
+      Date.parse(t.date) > time
+    )
+      continue;
     if (t.way === "AUTO_SPLIT") q *= t.amount;
     else if (isWalletDividend(t)) q += t.amount;
     else if (t.way !== "DIVIDEND" && t.way !== "AUTO_DIVIDEND") {
-      q += t.way === "BUY" || t.way === "DEPOSIT" || (t.way === "TRANSFER" && t.transferDirection !== "OUT") ? t.amount : -t.amount;
+      q +=
+        t.way === "BUY" ||
+        t.way === "DEPOSIT" ||
+        (t.way === "TRANSFER" && t.transferDirection !== "OUT")
+          ? t.amount
+          : -t.amount;
     }
   }
   return Math.max(q, 0);

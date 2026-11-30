@@ -18,11 +18,22 @@ export default defineConfig(({ command }) => {
         },
         server: { entry: "server" },
         ...(mobileBuild
-          ? { spa: { enabled: true, maskPath: "/", prerender: { outputPath: "/index", crawlLinks: false, retryCount: 0 } } }
+          ? {
+              spa: {
+                enabled: true,
+                maskPath: "/",
+                prerender: { outputPath: "/index", crawlLinks: false, retryCount: 0 },
+              },
+            }
           : {}),
       }),
       ...(command === "build"
-        ? [nitro({ preset: localBuild ? "node-server" : "cloudflare-module", output: { dir: ".output" } })]
+        ? [
+            nitro({
+              preset: localBuild ? "node-server" : "cloudflare-module",
+              output: { dir: ".output" },
+            }),
+          ]
         : []),
       ...(command === "build" && mobileBuild ? [spaPreviewShim()] : []),
       react(),
@@ -30,10 +41,23 @@ export default defineConfig(({ command }) => {
     resolve: {
       alias: { "@": `${process.cwd()}/src` },
       tsconfigPaths: true,
-      dedupe: ["react", "react-dom", "react/jsx-runtime", "react/jsx-dev-runtime", "@tanstack/react-query", "@tanstack/query-core"],
+      dedupe: [
+        "react",
+        "react-dom",
+        "react/jsx-runtime",
+        "react/jsx-dev-runtime",
+        "@tanstack/react-query",
+        "@tanstack/query-core",
+      ],
     },
     optimizeDeps: {
-      include: ["react", "react-dom", "react-dom/client", "react/jsx-runtime", "react/jsx-dev-runtime"],
+      include: [
+        "react",
+        "react-dom",
+        "react-dom/client",
+        "react/jsx-runtime",
+        "react/jsx-dev-runtime",
+      ],
       ignoreOutdatedRequests: true,
     },
     css: { transformer: "lightningcss" },
