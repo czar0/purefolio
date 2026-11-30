@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Purefolio</string>
+    <string name="title_activity_main">Purefolio</string>
+    <string name="package_name">app.purefolio</string>
+    <string name="custom_url_scheme">app.purefolio</string>
+</resources>

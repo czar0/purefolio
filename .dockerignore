@@ -1,0 +1,50 @@
+# Credentials and local configuration
+.env
+.env.*
+!.env.example
+.dev.vars
+*.pem
+*.key
+*.p12
+*.pfx
+*.keystore
+*.jks
+secrets/
+
+# Dependencies, build output and caches
+node_modules/
+dist/
+dist-ssr/
+.output/
+.wrangler/
+.tanstack/
+.vinxi/
+.nitro/
+coverage/
+.oj-cache/
+
+# Native project artifacts are not needed for the web server image
+android/
+ios/
+native/
+src-tauri/
+
+# Repository and editor metadata
+.git/
+.github/
+.vscode/
+.idea/
+.DS_Store
+.AppleDouble
+.LSOverride
+Thumbs.db
+Desktop.ini
+*.log
+
+# Local OS/editor files and generated test reports
+.envrc
+.history/
+.eslintcache
+.prettiercache
+playwright-report/
+test-results/

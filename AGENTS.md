@@ -1,0 +1,26 @@
+## Project rules
+
+- User data is local-first in IndexedDB via Dexie (src/lib/db.ts); no accounts or cloud DB of user data — the user rejected any sign-in.
+- All writes to synced tables go through `save`/`remove` in src/lib/db.ts so they get `updatedAt` and are broadcast to linked devices; merges are last-write-wins with delete markers.
+- Device sync is peer-to-peer WebRTC via PeerJS (public broker only introduces peers); pairing uses a QR payload with a one-time token. Keep src/lib/sync.ts browser-only (dynamic import).
+- Market prices and news come from Yahoo Finance chart/search endpoints, with CoinGecko public crypto market/profile details, through server functions in src/lib/market.functions.ts; prices are converted to USD server-side, display currency is applied client-side.
+- Holdings use the average-cost method in src/lib/holdings.ts; portfolio export mapping lives in src/lib/portfolio-import.ts. Both have tests in src/test/.
+- Read imported CSVs with SheetJS raw input to preserve ISO timestamps; automatic date-to-serial conversion otherwise corrupts transaction dates and prevents editing.
+- Derive crypto trade/fee legs in src/lib/transaction-legs.ts for holdings, history and validation; match reciprocal trades one-to-one by portfolio, timestamp, exchange and amounts to avoid double counting without storing synthetic transactions.
+- Portfolio imports retain every TRANSFER row, normalize recipient labels and keep own-wallet transfers INTERNAL; infer other directions from explicit direction, signed amounts or known endpoints, defaulting unspecified positive transfers to IN. Reimport repairs matching transfers in place via save to avoid duplication.
+- Infer missing asset types from typed rows in the same export (USDC is crypto even on its own), repair only legacy OTHER identities on reimport, and match legacy untyped crypto rows in asset history; this prevents hidden wallet transfers without conflating explicitly typed assets.
+- Preserve dividend endpoints on import/reimport and use isWalletDividend across holdings, history, cash and validation; received base units must not also be credited as quote income.
+- Theme: light/dark tokens in src/styles.css, `.dark` class toggled from settings (localStorage) with a boot script in __root to avoid flashes.
+- Derive cash balances and transaction validation in `src/lib/portfolio-tools.ts` from synced transactions, never a separate mutable balance; this keeps edits and device sync consistent.
+- Available cash = fiat deposits minus withdrawals only (`availableCash`), converted to the display currency; adding it to portfolio value is one device-local setting (`includeCashInTotal`), not per portfolio; asset quantity, transfers, dividends and split handling must remain consistent with historical quantity calculations.
+- Format native transaction and cash amounts through src/lib/format-money.ts so non-ISO crypto tickers cannot crash currency formatting.
+- Keep display currency and chart period in shared local settings; convert crypto history against timestamped benchmark prices so portfolio and asset views agree.
+- Fetch public coin ratings separately from market details and parse only TokenInsight's rating section; source links and review dates distinguish published ratings from live prices.
+- Fetch TokenInsight rating pages through the Firecrawl API, then extract scores server-side from `.rating-container` selectors; cache 6h to save credits. The uploaded Ethereum fragment is only a labeled fallback.
+- Excluding negative-balance rows is a device-local setting (`countNegativeTransactions`) applied via `countedTransactions` in usePortfolio; timelines still list every row so users can fix them.
+- Transaction type colours (tags and add-form buttons) and the From/To transfer picker live in src/components/app/way-tag.ts; transfer direction is derived from From/To so imported and manual transfers agree.
+- Price feeds are chosen per asset class in Settings (`providers`, device-local): Yahoo is the default for crypto and stocks/ETFs/fiat; CoinGecko remains optional (COINGECKO_API_KEY, Demo then Pro), with Yahoo fallback for free-history limits and unknown coins. ARB and similar Yahoo ticker collisions are aliased in market.server.ts.
+- CoinGecko ids resolve from a cached top-500 market list before per-coin search, and server caching dedupes in-flight requests; per-coin searches made large portfolios slow and hit rate limits.
+- Branding is Purefolio; logo source is src/assets/purefolio-logo-256.png with derived public/ favicon, icon-192/512 and apple-touch icons plus manifest.webmanifest (manifest-only, no service worker) so the app installs to home screens without stale-cache risk.
+- Docker runs `.output/server/wrangler.json`; pin Nitro output outside hosting to prevent build-path mismatches.
+- Tauri bundles a Node server/runtime on loopback port 34179; Capacitor bundles local assets in native/www and uses native HTTP for direct public market feeds. Never package secrets.

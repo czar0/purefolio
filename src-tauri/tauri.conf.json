@@ -1,0 +1,22 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Purefolio",
+  "version": "1.0.0",
+  "identifier": "app.purefolio.desktop",
+  "build": {
+    "beforeDevCommand": "node scripts/desktop-dev.mjs",
+    "devUrl": "http://127.0.0.1:34179",
+    "beforeBuildCommand": "bun run desktop:prepare",
+    "frontendDist": "../native/www"
+  },
+  "app": {
+    "windows": [],
+    "security": { "csp": null }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "icon": ["icons/icon.png"],
+    "resources": { "../.output/desktop-runtime/": "runtime/" }
+  }
+}
