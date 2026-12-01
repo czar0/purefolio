@@ -59,3 +59,4 @@ ios/Pods/
 ios/build/
 ios/DerivedData/
 src-tauri/target/
+native/www/index.html

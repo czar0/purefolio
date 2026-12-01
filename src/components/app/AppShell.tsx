@@ -59,51 +59,57 @@ export function AppShell({
   }, []);
 
   return (
-    <div className="min-h-screen bg-background pb-24">
-      <header className="sticky top-0 z-30 border-b border-border/50 bg-background/85 backdrop-blur-md">
-        <div className="mx-auto grid max-w-2xl grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 px-4 py-3">
-          <Button variant="ghost" size="icon" aria-label="Open menu" onClick={() => setOpen(true)}>
-            <Menu className="h-5 w-5" />
-          </Button>
-          <h1 className="truncate text-center text-lg font-extrabold tracking-tight">{title}</h1>
-          <div className="flex items-center gap-1">
-            {action}
-            {!hideSearch && (
-              <Link
-                to="/markets"
-                search={{ q: "" }}
-                aria-label="Search"
-                className="rounded-full p-2 hover:bg-accent"
-              >
-                <Search className="h-5 w-5" />
-              </Link>
-            )}
+    <>
+      <div className="app-shell bg-background">
+        <header className="shrink-0 border-b border-border/50 bg-background/85 backdrop-blur-md">
+          <div className="mx-auto grid max-w-2xl grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 px-4 py-3">
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Open menu"
+              onClick={() => setOpen(true)}
+            >
+              <Menu className="h-5 w-5" />
+            </Button>
+            <h1 className="truncate text-center text-lg font-extrabold tracking-tight">{title}</h1>
+            <div className="flex items-center gap-1">
+              {action}
+              {!hideSearch && (
+                <Link
+                  to="/markets"
+                  search={{ q: "" }}
+                  aria-label="Search"
+                  className="rounded-full p-2 hover:bg-accent"
+                >
+                  <Search className="h-5 w-5" />
+                </Link>
+              )}
+            </div>
           </div>
-        </div>
-      </header>
+        </header>
 
-      <main className="mx-auto max-w-2xl px-4">{children}</main>
-
-      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-border/60 bg-background/90 backdrop-blur-md">
-        <div className="mx-auto grid max-w-2xl grid-cols-5">
-          {TABS.map(({ to, label, icon: Icon }) => {
-            const active = to === "/" ? path === "/" : path.startsWith(to);
-            return (
-              <Link
-                key={to}
-                to={to}
-                className={cn(
-                  "flex flex-col items-center gap-1 py-2.5 text-[11px] font-semibold",
-                  active ? "text-foreground" : "text-muted-foreground",
-                )}
-              >
-                <Icon className="h-5 w-5" strokeWidth={active ? 2.5 : 1.8} />
-                {label}
-              </Link>
-            );
-          })}
-        </div>
-      </nav>
+        <main className="app-main mx-auto max-w-2xl px-4">{children}</main>
+        <nav className="app-bottom-nav shrink-0 border-t border-border/60 bg-background/95 backdrop-blur-md">
+          <div className="app-bottom-nav__inner">
+            {TABS.map(({ to, label, icon: Icon }) => {
+              const active = to === "/" ? path === "/" : path.startsWith(to);
+              return (
+                <Link
+                  key={to}
+                  to={to}
+                  className={cn(
+                    "flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 px-0.5 py-2 text-[10px] font-semibold leading-tight",
+                    active ? "text-foreground" : "text-muted-foreground",
+                  )}
+                >
+                  <Icon className="h-5 w-5" strokeWidth={active ? 2.5 : 1.8} />
+                  {label}
+                </Link>
+              );
+            })}
+          </div>
+        </nav>
+      </div>
 
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent side="left" className="w-80 bg-sidebar">
@@ -169,6 +175,6 @@ export function AppShell({
           </div>
         </SheetContent>
       </Sheet>
-    </div>
+    </>
   );
 }
