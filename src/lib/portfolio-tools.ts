@@ -125,26 +125,42 @@ export function cashBalances(txs: Transaction[]) {
 export function invalidTransactionIds(txs: Transaction[]) {
   const balances = new Map<string, number>();
   const invalid = new Set<string>();
-  for (const t of transactionLegs(txs)) {
-    const key = `${t.portfolioId}:${t.symbol}`;
-    const before = balances.get(key) ?? 0;
-    const after =
-      t.way === "AUTO_SPLIT"
-        ? before * t.amount
-        : isWalletDividend(t)
-          ? before + t.amount
-          : t.way === "DIVIDEND" ||
-              t.way === "AUTO_DIVIDEND" ||
-              (t.way === "TRANSFER" && t.transferDirection === "INTERNAL")
-            ? before
-            : before +
-              (t.way === "SELL" ||
-              t.way === "WITHDRAW" ||
-              (t.way === "TRANSFER" && t.transferDirection === "OUT")
-                ? -t.amount
-                : t.amount);
-    if (after < -1e-10) invalid.add(t.id);
-    balances.set(key, after);
+  const grouped = new Map<string, Transaction[]>();
+  for (const leg of transactionLegs(txs)) {
+    const legs = grouped.get(leg.id) ?? [];
+    legs.push(leg);
+    grouped.set(leg.id, legs);
+  }
+  const nextBalance = (t: Transaction, before: number) =>
+    t.way === "AUTO_SPLIT"
+      ? before * t.amount
+      : isWalletDividend(t)
+        ? before + t.amount
+        : t.way === "DIVIDEND" ||
+            t.way === "AUTO_DIVIDEND" ||
+            (t.way === "TRANSFER" && t.transferDirection === "INTERNAL")
+          ? before
+          : before +
+            (t.way === "SELL" ||
+            t.way === "WITHDRAW" ||
+            (t.way === "TRANSFER" && t.transferDirection === "OUT")
+              ? -t.amount
+              : t.amount);
+  for (const [id, legs] of grouped) {
+    const changes = new Map<string, number>();
+    let overspends = false;
+    for (const t of legs) {
+      const key = `${t.portfolioId}:${t.symbol}`;
+      const before = changes.get(key) ?? balances.get(key) ?? 0;
+      const after = nextBalance(t, before);
+      changes.set(key, after);
+      if (after < -1e-10) overspends = true;
+    }
+    if (overspends) {
+      invalid.add(id);
+      continue;
+    }
+    for (const [key, after] of changes) balances.set(key, after);
   }
   return invalid;
 }

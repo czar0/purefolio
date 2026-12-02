@@ -19,9 +19,17 @@ export const currencySymbol = (currency: string) =>
 const close = (a: number, b: number) => Math.abs(a - b) <= Math.max(1e-10, Math.abs(a) * 1e-10);
 type TransactionLeg = Transaction & { settlement?: boolean };
 
+/** Extra rows to reconcile balances. Their trade
+ * legs are already represented by the source transaction's quote currency. */
+export function isSyncBaseHolding(t: Transaction): boolean {
+  return t.notes?.startsWith("SYNC-BASE-HOLDINGS_") ?? false;
+}
+
 /** Derived legs are never stored: keep the original id so validation identifies the editable trade. */
 export function transactionLegs(txs: Transaction[]): TransactionLeg[] {
-  const rows = txs.filter((t) => !t.deleted).sort((a, b) => a.date.localeCompare(b.date));
+  const rows = txs
+    .filter((t) => !t.deleted && !isSyncBaseHolding(t))
+    .sort((a, b) => a.date.localeCompare(b.date));
   const groups = new Map<string, Transaction[]>();
   const assets = new Map(rows.filter((t) => t.assetType === "CRYPTO").map((t) => [t.ticker, t]));
   const groupKey = (t: Transaction) => JSON.stringify([t.portfolioId, t.date, t.exchange ?? ""]);
