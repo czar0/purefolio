@@ -1,5 +1,6 @@
 {
   "name": "purefolio",
+  "version": "0.1.0",
   "private": true,
   "sideEffects": false,
   "type": "module",
@@ -9,6 +10,7 @@
     "build:dev": "vite build --mode development",
     "preview": "vite preview",
     "lint": "eslint src scripts *.js *.ts",
+    "version:set": "node scripts/set-version.mjs",
     "format": "prettier --write \"{src,scripts}/**/*.{ts,tsx,js,mjs,css,html,json,md}\" \"*.{json,js,mjs,ts,yml,yaml,md}\"",
     "test": "vitest run",
     "test:watch": "vitest",

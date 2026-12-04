@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Existing tag to release (for example v1.2.3)
+        description: Existing tag to release (for example v0.1.0)
         required: true
         type: string
 
@@ -16,8 +16,38 @@ permissions:
   packages: write
 
 jobs:
+  version-sync:
+    name: Commit release version to default branch
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Sync version files from release tag
+        env:
+          VERSION_TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        shell: bash
+        run: node scripts/set-version.mjs "${VERSION_TAG#v}"
+      - name: Commit version files
+        env:
+          VERSION_TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: |
+          if git diff --quiet; then
+            echo "Version files already match the release tag."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json src-tauri/tauri.conf.json src-tauri/Cargo.toml src-tauri/Cargo.lock android/app/build.gradle ios/App/App.xcodeproj/project.pbxproj
+          git commit -m "chore: sync release version ${VERSION_TAG#v}"
+          git push
+
   desktop:
     name: Desktop (${{ matrix.platform }})
+    needs: version-sync
     strategy:
       fail-fast: false
       matrix:
@@ -45,6 +75,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ steps.versions.outputs.node }}
+      - name: Sync app version from release tag
+        env:
+          VERSION_TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        shell: bash
+        run: bun run version:set -- "${VERSION_TAG#v}"
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ steps.versions.outputs.rust }}
@@ -71,6 +106,7 @@ jobs:
 
   android:
     name: Android APK
+    needs: version-sync
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -85,6 +121,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ steps.versions.outputs.node }}
+      - name: Sync app version from release tag
+        env:
+          VERSION_TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        shell: bash
+        run: bun run version:set -- "${VERSION_TAG#v}"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -105,6 +146,7 @@ jobs:
 
   ios:
     name: iOS Simulator App
+    needs: version-sync
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
@@ -119,6 +161,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ steps.versions.outputs.node }}
+      - name: Sync app version from release tag
+        env:
+          VERSION_TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        shell: bash
+        run: bun run version:set -- "${VERSION_TAG#v}"
       - name: Install dependencies
         run: bun install --frozen-lockfile
       - name: Prepare iOS project
