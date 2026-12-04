@@ -1,4 +1,4 @@
-import { cp, mkdir, rm } from "node:fs/promises";
+import { cp, mkdir, readdir, rm } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
 import { resolve } from "node:path";
 
@@ -16,4 +16,29 @@ await mkdir(destination, { recursive: true });
 await cp(source, destination, { recursive: true });
 const sync = spawnSync("bun", ["x", "cap", "sync"], { cwd: root, stdio: "inherit" });
 if (sync.status !== 0) process.exit(sync.status ?? 1);
-console.log("Prepared standalone mobile assets in native/www and synchronized Capacitor projects.");
+const iconOutput = resolve(root, ".output/mobile-icons");
+await rm(iconOutput, { recursive: true, force: true });
+const icons = spawnSync(
+  process.execPath,
+  [
+    resolve(root, "node_modules/@tauri-apps/cli/tauri.js"),
+    "icon",
+    resolve(root, "src-tauri/icons/icon.png"),
+    "--output",
+    iconOutput,
+  ],
+  { cwd: root, stdio: "inherit" },
+);
+if (icons.status !== 0) process.exit(icons.status ?? 1);
+const generatedAndroidIcons = resolve(iconOutput, "android");
+const androidResources = resolve(root, "android/app/src/main/res");
+for (const directory of await readdir(generatedAndroidIcons)) {
+  if (!directory.startsWith("mipmap-")) continue;
+  await cp(resolve(generatedAndroidIcons, directory), resolve(androidResources, directory), {
+    recursive: true,
+    force: true,
+  });
+}
+console.log(
+  "Prepared standalone mobile assets, synchronized Capacitor, and generated Android launcher icons.",
+);
