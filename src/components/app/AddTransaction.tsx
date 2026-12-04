@@ -11,7 +11,7 @@ import { Switch } from "@/components/ui/switch";
 import { isWalletDividend } from "@/lib/asset-transactions";
 import { db, ensureDefaultPortfolio, save, uid } from "@/lib/db";
 import { searchMarket } from "@/lib/market.functions";
-import type { AssetType, Transaction, Way } from "@/lib/types";
+import type { Transaction, Way } from "@/lib/types";
 import { CURRENCIES, WAY_LABELS, WAYS } from "@/lib/portfolio-tools";
 import { useSettings } from "@/hooks/use-settings";
 import { AssetIcon } from "./bits";
@@ -24,24 +24,10 @@ import {
   WAY_SOLID,
   WAY_TAG,
 } from "./way-tag";
+import { tickerOf, typeFromYahoo } from "./asset-search-utils";
+import type { PickedAsset } from "./asset-search-utils";
 
 const norm = (v?: string) => (v ? v.toUpperCase().replace(/[\s/-]+/g, "_") : "");
-
-export interface PickedAsset {
-  symbol: string;
-  ticker: string;
-  name: string;
-  assetType: AssetType;
-}
-export function typeFromYahoo(t: string): AssetType {
-  if (t === "CRYPTOCURRENCY") return "CRYPTO";
-  if (t === "ETF" || t === "MUTUALFUND") return "ETF";
-  if (t === "INDEX") return "INDEX";
-  return "STOCK";
-}
-export function tickerOf(symbol: string, type: AssetType) {
-  return type === "CRYPTO" ? symbol.replace(/-[A-Z]+$/, "") : symbol.replace(/^\^/, "");
-}
 
 export function AssetSearch({ onPick }: { onPick: (a: PickedAsset) => void }) {
   const [q, setQ] = useState("");
@@ -173,7 +159,13 @@ export function AddTransactionDialog({
     setTarget(edit?.portfolioId ?? (portfolioId === "all" ? "" : portfolioId));
     setExchange(edit?.exchange ?? "");
     setNotes(edit?.notes ?? "");
-    setToWallet(edit ? isWalletDividend(edit) : false);
+    setToWallet(
+      edit
+        ? isWalletDividend(edit) ||
+            ((edit.way === "TRANSFER" || edit.way === "DIVIDEND" || edit.way === "AUTO_DIVIDEND") &&
+              norm(edit.transferTo) === "MY_WALLET")
+        : false,
+    );
     const dir = edit?.transferDirection ?? "IN";
     const f = norm(edit?.transferFrom),
       tt = norm(edit?.transferTo);
@@ -187,19 +179,19 @@ export function AddTransactionDialog({
             ? "MY_WALLET"
             : "EXCHANGE",
     );
-  }, [open, edit, preset?.symbol, portfolioId, currency]);
+  }, [open, edit, preset?.symbol, portfolioId, currency, preset]);
   const walletDividend = (way === "DIVIDEND" || way === "AUTO_DIVIDEND") && toWallet;
   const dividend = (way === "DIVIDEND" || way === "AUTO_DIVIDEND") && !toWallet;
   const fiat = asset?.assetType === "FIAT";
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
-    const a = dividend ? 0 : Number(amount),
+    const a = dividend && !fiat ? 0 : Number(amount),
       t = Number(total),
       f = Number(fee);
     if (
       !asset ||
-      (!dividend && (!Number.isFinite(a) || a <= 0)) ||
-      (dividend && !(t > 0)) ||
+      ((!dividend || fiat) && (!Number.isFinite(a) || a <= 0)) ||
+      (dividend && !fiat && !(t > 0)) ||
       !Number.isFinite(t) ||
       t < 0 ||
       !Number.isFinite(f) ||
@@ -218,9 +210,9 @@ export function AddTransactionDialog({
         updatedAt: 0,
         portfolioId: pid,
         date: new Date(date).toISOString(),
-        way,
         ...asset,
-        amount: a,
+        way,
+        amount: dividend && !fiat ? 0 : a,
       };
       delete row.quoteAmount;
       delete row.quoteCurrency;
@@ -298,7 +290,7 @@ export function AddTransactionDialog({
               const main: Way[] = fiat
                 ? ["DEPOSIT", "WITHDRAW", "TRANSFER"]
                 : ["BUY", "SELL", "TRANSFER"];
-              const more = fiat ? [] : WAYS.filter((w) => !main.includes(w));
+              const more = WAYS.filter((w) => !main.includes(w));
               return (
                 <div className="space-y-2">
                   <div
@@ -396,13 +388,15 @@ export function AddTransactionDialog({
                   <Switch id="tx-wallet" checked={toWallet} onCheckedChange={setToWallet} />
                 </div>
               )}
-              {!dividend && (
+              {(!dividend || fiat) && (
                 <div>
                   <Label htmlFor="tx-amount">
                     {way === "AUTO_SPLIT"
                       ? "Split multiplier"
                       : fiat
-                        ? "Amount"
+                        ? dividend
+                          ? "Dividend amount"
+                          : "Amount"
                         : way === "BUY"
                           ? "Amount Bought"
                           : way === "SELL"
