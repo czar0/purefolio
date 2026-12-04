@@ -6,9 +6,18 @@ on:
       - "v*"
   workflow_dispatch:
     inputs:
-      tag:
-        description: Existing tag to release (for example v0.1.0)
+      release_type:
+        description: Version bump to make
         required: true
+        type: choice
+        options:
+          - patch
+          - minor
+          - major
+          - custom
+      custom_version:
+        description: Custom version (for example 0.2.0)
+        required: false
         type: string
 
 permissions:
@@ -17,33 +26,56 @@ permissions:
 
 jobs:
   version-sync:
-    name: Commit release version to default branch
+    name: Sync release version and tag
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.release.outputs.version }}
+      tag: ${{ steps.release.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.repository.default_branch }}
+          ref: ${{ github.event_name == 'workflow_dispatch' && github.ref_name || github.event.repository.default_branch }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Sync version files from release tag
+      - name: Resolve release version
+        id: release
         env:
-          VERSION_TAG: ${{ github.event.inputs.tag || github.ref_name }}
+          RELEASE_TYPE: ${{ inputs.release_type }}
+          CUSTOM_VERSION: ${{ inputs.custom_version }}
         shell: bash
-        run: node scripts/set-version.mjs "${VERSION_TAG#v}"
-      - name: Commit version files
-        env:
-          VERSION_TAG: ${{ github.event.inputs.tag || github.ref_name }}
         run: |
-          if git diff --quiet; then
-            echo "Version files already match the release tag."
-            exit 0
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
+            version="$(node scripts/resolve-release-version.mjs "$RELEASE_TYPE" "$CUSTOM_VERSION")"
+          else
+            version="${GITHUB_REF_NAME#v}"
           fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add package.json src-tauri/tauri.conf.json src-tauri/Cargo.toml src-tauri/Cargo.lock android/app/build.gradle ios/App/App.xcodeproj/project.pbxproj
-          git commit -m "chore: sync release version ${VERSION_TAG#v}"
-          git push
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$ ]]; then
+            echo "Invalid release version: $version" >&2
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+      - name: Sync version files
+        run: node scripts/set-version.mjs "${{ steps.release.outputs.version }}"
+      - name: Commit and push version files
+        env:
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
+          TARGET_BRANCH: ${{ github.event_name == 'workflow_dispatch' && github.ref_name || github.event.repository.default_branch }}
+          EVENT_NAME: ${{ github.event_name }}
+        shell: bash
+        run: |
+          if ! git diff --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add package.json src-tauri/tauri.conf.json src-tauri/Cargo.toml src-tauri/Cargo.lock android/app/build.gradle ios/App/App.xcodeproj/project.pbxproj
+            git commit -m "chore: sync release version ${RELEASE_TAG#v}"
+          fi
+          git push origin "HEAD:$TARGET_BRANCH"
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            git tag -a "$RELEASE_TAG" -m "Purefolio ${RELEASE_TAG#v}"
+            git push origin "$RELEASE_TAG"
+          fi
 
   desktop:
     name: Desktop (${{ matrix.platform }})
@@ -65,7 +97,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.inputs.tag || github.ref }}
+          ref: ${{ needs.version-sync.outputs.tag }}
       - id: versions
         name: Read tool versions from mise.toml
         run: node scripts/read-mise-versions.mjs github-output
@@ -77,7 +109,7 @@ jobs:
           node-version: ${{ steps.versions.outputs.node }}
       - name: Sync app version from release tag
         env:
-          VERSION_TAG: ${{ github.event.inputs.tag || github.ref_name }}
+          VERSION_TAG: ${{ needs.version-sync.outputs.tag }}
         shell: bash
         run: bun run version:set -- "${VERSION_TAG#v}"
       - uses: dtolnay/rust-toolchain@master
@@ -111,7 +143,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.inputs.tag || github.ref }}
+          ref: ${{ needs.version-sync.outputs.tag }}
       - id: versions
         name: Read tool versions from mise.toml
         run: node scripts/read-mise-versions.mjs github-output
@@ -123,7 +155,7 @@ jobs:
           node-version: ${{ steps.versions.outputs.node }}
       - name: Sync app version from release tag
         env:
-          VERSION_TAG: ${{ github.event.inputs.tag || github.ref_name }}
+          VERSION_TAG: ${{ needs.version-sync.outputs.tag }}
         shell: bash
         run: bun run version:set -- "${VERSION_TAG#v}"
       - uses: actions/setup-java@v4
@@ -151,7 +183,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.inputs.tag || github.ref }}
+          ref: ${{ needs.version-sync.outputs.tag }}
       - id: versions
         name: Read tool versions from mise.toml
         run: node scripts/read-mise-versions.mjs github-output
@@ -163,7 +195,7 @@ jobs:
           node-version: ${{ steps.versions.outputs.node }}
       - name: Sync app version from release tag
         env:
-          VERSION_TAG: ${{ github.event.inputs.tag || github.ref_name }}
+          VERSION_TAG: ${{ needs.version-sync.outputs.tag }}
         shell: bash
         run: bun run version:set -- "${VERSION_TAG#v}"
       - name: Install dependencies
@@ -182,11 +214,12 @@ jobs:
 
   docker:
     name: Docker image
+    needs: version-sync
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.inputs.tag || github.ref }}
+          ref: ${{ needs.version-sync.outputs.tag }}
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
         with:
@@ -198,7 +231,7 @@ jobs:
         with:
           images: ghcr.io/${{ github.repository }}
           tags: |
-            type=ref,event=tag
+            type=raw,value=${{ needs.version-sync.outputs.tag }}
             type=raw,value=latest
       - uses: docker/build-push-action@v6
         with:
@@ -209,7 +242,7 @@ jobs:
 
   publish:
     name: Publish GitHub release
-    needs: [desktop, android, ios]
+    needs: [version-sync, desktop, android, ios]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -219,5 +252,5 @@ jobs:
       - name: Create release
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ github.event.inputs.tag || github.ref_name }}
+          RELEASE_TAG: ${{ needs.version-sync.outputs.tag }}
         run: gh release create "$RELEASE_TAG" release-assets/* --repo "$GITHUB_REPOSITORY" --generate-notes

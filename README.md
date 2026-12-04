@@ -106,6 +106,10 @@ bun run dev        # http://localhost:8080
 bun run test
 ```
 
+### Release
+
+Run the **Release** workflow from GitHub Actions. Choose a patch, minor or major bump, or select custom and enter a version. The workflow updates and commits all app version files, creates the matching `vX.Y.Z` tag, builds the release, and publishes it.
+
 ### Docker (laptop, home server, NAS)
 
 ```sh
