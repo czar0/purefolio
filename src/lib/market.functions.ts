@@ -11,13 +11,13 @@ const providersSchema = z
 const assetTypeSchema = z.enum(["CRYPTO", "STOCK", "ETF", "INDEX", "FIAT", "OTHER"]);
 
 const serverFetchQuotes = createServerFn({ method: "GET" })
-  .inputValidator((d) =>
+  .validator((d) =>
     z.object({ symbols: z.array(z.string().max(30)).max(60), providers: providersSchema }).parse(d),
   )
   .handler(async ({ data }) => getQuotes(data.symbols, data.providers));
 
 const serverFetchHistory = createServerFn({ method: "GET" })
-  .inputValidator((d) =>
+  .validator((d) =>
     z
       .object({ symbol: z.string().max(30), range: rangeSchema, providers: providersSchema })
       .parse(d),
@@ -25,7 +25,7 @@ const serverFetchHistory = createServerFn({ method: "GET" })
   .handler(async ({ data }) => getHistory(data.symbol, data.range, data.providers));
 
 const serverFetchHistories = createServerFn({ method: "GET" })
-  .inputValidator((d) =>
+  .validator((d) =>
     z
       .object({
         symbols: z.array(z.string().max(30)).max(20),
@@ -45,11 +45,11 @@ const serverFetchHistories = createServerFn({ method: "GET" })
   });
 
 const serverSearchMarket = createServerFn({ method: "GET" })
-  .inputValidator((d) => z.object({ q: z.string().min(1).max(60) }).parse(d))
+  .validator((d) => z.object({ q: z.string().min(1).max(60) }).parse(d))
   .handler(async ({ data }) => search(data.q));
 
 const serverFetchAssetDetails = createServerFn({ method: "GET" })
-  .inputValidator((d) =>
+  .validator((d) =>
     z
       .object({ symbol: z.string().max(30), name: z.string().max(120), assetType: assetTypeSchema })
       .parse(d),
@@ -57,7 +57,7 @@ const serverFetchAssetDetails = createServerFn({ method: "GET" })
   .handler(async ({ data }) => getAssetDetails(data.symbol, data.name, data.assetType));
 
 const serverFetchAnalystRating = createServerFn({ method: "GET" })
-  .inputValidator((d) =>
+  .validator((d) =>
     z.object({ symbol: z.string().min(1).max(30), name: z.string().min(1).max(120) }).parse(d),
   )
   .handler(async ({ data }) => getAnalystRating(data.symbol, data.name));
