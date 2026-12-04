@@ -124,6 +124,7 @@ export const YAHOO_ALIASES: Record<string, string> = {
   "PEPE-USD": "PEPE24478-USD",
   "SUI-USD": "SUI20947-USD",
   "APT-USD": "APT21794-USD",
+  "ZK-USD": "ZK24091-USD",
   "OP-USD": "OP-USD",
 };
 
@@ -507,7 +508,7 @@ async function cgFetch(path: string): Promise<Response> {
   });
 }
 /** Tickers that collide with older coins on other feeds; resolved directly. */
-const COINGECKO_IDS: Record<string, string> = {
+export const COINGECKO_IDS: Record<string, string> = {
   BTC: "bitcoin",
   ETH: "ethereum",
   USDC: "usd-coin",
@@ -534,6 +535,7 @@ const COINGECKO_IDS: Record<string, string> = {
   FLR: "flare-networks",
   UNI: "uniswap",
   APT: "aptos",
+  ZK: "zksync",
 };
 
 export function coinGeckoRangeDays(range: RangeKey): string {
