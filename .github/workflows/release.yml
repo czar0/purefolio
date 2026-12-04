@@ -118,7 +118,7 @@ jobs:
           find src-tauri/target/release/bundle -type f \( -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' -o -name '*.msi' -o -name '*.exe' -o -name '*.dmg' -o -name '*.app.tar.gz' \) -exec cp {} release-assets/ \;
       - uses: actions/upload-artifact@v4
         with:
-          name: desktop-${{ matrix.os }}
+          name: release-desktop-${{ matrix.os }}
           path: release-assets/*
           if-no-files-found: error
 
@@ -158,7 +158,7 @@ jobs:
           ./gradlew assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: android-apk
+          name: release-android-apk
           path: android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
 
@@ -198,7 +198,7 @@ jobs:
         run: ditto -c -k --sequesterRsrc --keepParent "$IOS_BUILD_DIR/App.app" Purefolio-iOS-Simulator.zip
       - uses: actions/upload-artifact@v4
         with:
-          name: ios-simulator
+          name: release-ios-simulator
           path: Purefolio-iOS-Simulator.zip
           if-no-files-found: error
 
@@ -300,6 +300,7 @@ jobs:
           fi
       - uses: actions/download-artifact@v4
         with:
+          pattern: release-*
           path: release-assets
           merge-multiple: true
       - name: Prepare release notes
