@@ -287,9 +287,9 @@ jobs:
         shell: bash
         run: |
           node scripts/set-version.mjs "$RELEASE_VERSION"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           if ! git diff --quiet; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add package.json src-tauri/tauri.conf.json src-tauri/Cargo.toml src-tauri/Cargo.lock android/app/build.gradle ios/App/App.xcodeproj/project.pbxproj
             git commit -m "chore: sync release version ${RELEASE_VERSION}"
           fi
