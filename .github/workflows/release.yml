@@ -148,7 +148,7 @@ jobs:
         with:
           distribution: temurin
           java-version: ${{ steps.versions.outputs.java }}
-      - uses: android-actions/setup-android@v3
+      - uses: android-actions/setup-android@v4
       - name: Install dependencies
         run: bun install --frozen-lockfile
       - name: Build standalone app and APK
