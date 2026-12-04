@@ -112,10 +112,25 @@ jobs:
       - name: Build desktop installers
         run: bun run desktop:build
       - name: Stage installers
+        env:
+          RELEASE_VERSION: ${{ needs.version-sync.outputs.version }}
         shell: bash
         run: |
           mkdir -p release-assets
-          find src-tauri/target/release/bundle -type f \( -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' -o -name '*.msi' -o -name '*.exe' -o -name '*.dmg' -o -name '*.app.tar.gz' \) -exec cp {} release-assets/ \;
+          find src-tauri/target/release/bundle -type f \( -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' -o -name '*.msi' -o -name '*.exe' -o -name '*.dmg' -o -name '*.app.tar.gz' \) -print0 |
+            while IFS= read -r -d '' file; do
+              filename="${file##*/}"
+              case "$filename" in
+                "Purefolio_${RELEASE_VERSION}_"*) suffix="${filename#Purefolio_${RELEASE_VERSION}_}" ;;
+                "purefolio_${RELEASE_VERSION}_"*) suffix="${filename#purefolio_${RELEASE_VERSION}_}" ;;
+                *) suffix="$filename" ;;
+              esac
+              suffix="${suffix//-setup/}"
+              suffix="${suffix//_en-US/}"
+              suffix="${suffix//-en-US/}"
+              suffix="${suffix//aarch64/arm64}"
+              cp "$file" "release-assets/Purefolio_${RELEASE_VERSION}_${suffix}"
+            done
       - uses: actions/upload-artifact@v4
         with:
           name: release-desktop-${{ matrix.os }}
@@ -156,10 +171,16 @@ jobs:
           bun run mobile:prepare
           cd android
           ./gradlew assembleDebug
+      - name: Stage Android APK
+        env:
+          RELEASE_VERSION: ${{ needs.version-sync.outputs.version }}
+        run: |
+          mkdir -p release-assets
+          cp android/app/build/outputs/apk/debug/*.apk "release-assets/Purefolio_${RELEASE_VERSION}_android.apk"
       - uses: actions/upload-artifact@v4
         with:
           name: release-android-apk
-          path: android/app/build/outputs/apk/debug/*.apk
+          path: release-assets/*.apk
           if-no-files-found: error
 
   ios:
@@ -195,11 +216,12 @@ jobs:
       - name: Package simulator app
         env:
           IOS_BUILD_DIR: ${{ runner.temp }}/ios-build
-        run: ditto -c -k --sequesterRsrc --keepParent "$IOS_BUILD_DIR/App.app" Purefolio-iOS-Simulator.zip
+          RELEASE_VERSION: ${{ needs.version-sync.outputs.version }}
+        run: ditto -c -k --sequesterRsrc --keepParent "$IOS_BUILD_DIR/App.app" "Purefolio_${RELEASE_VERSION}_ios-simulator.zip"
       - uses: actions/upload-artifact@v4
         with:
           name: release-ios-simulator
-          path: Purefolio-iOS-Simulator.zip
+          path: Purefolio_*_ios-simulator.zip
           if-no-files-found: error
 
   docker:
