@@ -26,7 +26,7 @@ permissions:
 
 jobs:
   version-sync:
-    name: Sync release version and tag
+    name: Resolve release version
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.release.outputs.version }}
@@ -62,26 +62,6 @@ jobs:
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "tag=v$version" >> "$GITHUB_OUTPUT"
-      - name: Sync version files
-        run: node scripts/set-version.mjs "${{ steps.release.outputs.version }}"
-      - name: Commit and push version files
-        env:
-          RELEASE_TAG: ${{ steps.release.outputs.tag }}
-          TARGET_BRANCH: ${{ github.event_name == 'workflow_dispatch' && github.ref_name || github.event.repository.default_branch }}
-          EVENT_NAME: ${{ github.event_name }}
-        shell: bash
-        run: |
-          if ! git diff --quiet; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add package.json src-tauri/tauri.conf.json src-tauri/Cargo.toml src-tauri/Cargo.lock android/app/build.gradle ios/App/App.xcodeproj/project.pbxproj
-            git commit -m "chore: sync release version ${RELEASE_TAG#v}"
-          fi
-          git push origin "HEAD:$TARGET_BRANCH"
-          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
-            git tag -a "$RELEASE_TAG" -m "Purefolio ${RELEASE_TAG#v}"
-            git push origin "$RELEASE_TAG"
-          fi
 
   desktop:
     name: Desktop (${{ matrix.platform }})
@@ -103,7 +83,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ needs.version-sync.outputs.tag }}
+          ref: ${{ github.event_name == 'workflow_dispatch' && github.ref || github.sha }}
       - id: versions
         name: Read tool versions from mise.toml
         run: node scripts/read-mise-versions.mjs github-output
@@ -149,7 +129,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ needs.version-sync.outputs.tag }}
+          ref: ${{ github.event_name == 'workflow_dispatch' && github.ref || github.sha }}
       - id: versions
         name: Read tool versions from mise.toml
         run: node scripts/read-mise-versions.mjs github-output
@@ -164,7 +144,7 @@ jobs:
           VERSION_TAG: ${{ needs.version-sync.outputs.tag }}
         shell: bash
         run: bun run version:set -- "${VERSION_TAG#v}"
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: ${{ steps.versions.outputs.java }}
@@ -189,7 +169,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ needs.version-sync.outputs.tag }}
+          ref: ${{ github.event_name == 'workflow_dispatch' && github.ref || github.sha }}
       - id: versions
         name: Read tool versions from mise.toml
         run: node scripts/read-mise-versions.mjs github-output
@@ -229,7 +209,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ needs.version-sync.outputs.tag }}
+          ref: ${{ github.event_name == 'workflow_dispatch' && github.ref || github.sha }}
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
         with:
@@ -270,6 +250,30 @@ jobs:
     needs: [version-sync, desktop, android, ios, docker-manifest]
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && github.ref || github.sha }}
+          fetch-depth: 0
+      - name: Sync version files and create release tag
+        env:
+          RELEASE_TAG: ${{ needs.version-sync.outputs.tag }}
+          RELEASE_VERSION: ${{ needs.version-sync.outputs.version }}
+          TARGET_BRANCH: ${{ github.event_name == 'workflow_dispatch' && github.ref_name || github.event.repository.default_branch }}
+          EVENT_NAME: ${{ github.event_name }}
+        shell: bash
+        run: |
+          node scripts/set-version.mjs "$RELEASE_VERSION"
+          if ! git diff --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add package.json src-tauri/tauri.conf.json src-tauri/Cargo.toml src-tauri/Cargo.lock android/app/build.gradle ios/App/App.xcodeproj/project.pbxproj
+            git commit -m "chore: sync release version ${RELEASE_VERSION}"
+          fi
+          git push origin "HEAD:$TARGET_BRANCH"
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            git tag -a "$RELEASE_TAG" -m "Purefolio $RELEASE_VERSION"
+            git push origin "$RELEASE_TAG"
+          fi
       - uses: actions/download-artifact@v4
         with:
           path: release-assets

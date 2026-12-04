@@ -43,7 +43,7 @@ await update("src-tauri/Cargo.toml", (text) => {
 
 await update("src-tauri/Cargo.lock", (text) => {
   const packageBlock =
-    /(\[\[package\]\]\nname = "purefolio"\nversion = ")[^"]+("[\s\S]*?)(?=\n\[\[package\]\]|$)/;
+    /(\[\[package\]\]\r?\nname = "purefolio"\r?\nversion = ")[^"]+("[\s\S]*?)(?=\r?\n\[\[package\]\]|$)/;
   if (!packageBlock.test(text)) throw new Error("Could not find purefolio in src-tauri/Cargo.lock");
   return text.replace(packageBlock, `$1${version}$2`);
 });

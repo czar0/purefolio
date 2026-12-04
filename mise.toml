@@ -2,7 +2,7 @@
 node = "26.13.1"
 bun = "1.4.5"
 rust = "1.99.1"
-java = "27.0.1.1"
+java = "25"
 
 [env]
 _.path = ["node_modules/.bin"]

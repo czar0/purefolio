@@ -17,6 +17,10 @@ const build = spawnSync(
 );
 if (build.status !== 0) process.exit(build.status ?? 1);
 await access(resolve(root, ".output/server/index.mjs"));
+const webAssets = resolve(root, "native/www");
+await rm(webAssets, { recursive: true, force: true });
+await mkdir(webAssets, { recursive: true });
+await cp(resolve(root, ".output/public"), webAssets, { recursive: true });
 const destination = resolve(root, ".output/desktop-runtime");
 await rm(destination, { recursive: true, force: true });
 await mkdir(destination, { recursive: true });

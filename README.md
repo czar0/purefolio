@@ -139,7 +139,7 @@ Run `mise install` and Android Studio. From the project root, run `bun install`.
 
 #### 2. Android: installable APK
 
-Install Android Studio and, in its setup wizard, install the Android SDK and Android SDK Platform Tools. Capacitor 8 requires JDK 21; in Android Studio use the bundled JDK if it is version 21 or newer.
+Install Android Studio and, in its setup wizard, install the Android SDK and Android SDK Platform Tools. The project uses JDK 25 for local and release builds; in Android Studio, use the bundled JDK if it is version 25 or newer.
 
 ##### Run Purefolio in the Android emulator
 
@@ -160,7 +160,7 @@ Install Android Studio and, in its setup wizard, install the Android SDK and And
 
 5. To see web app changes, stop the app if needed, rerun `bun run mobile:prepare` from the project root, then press **Run ▶** again in Android Studio.
 
-If the editor reports that Android modules cannot be compiled because the project contains non-Gradle Java modules, close it and reopen the `android/` folder as described in step 2. If Gradle sync fails, check **Android Studio → Settings → Build, Execution, Deployment → Build Tools → Gradle** and set **Gradle JDK** to JDK 21 or newer.
+If the editor reports that Android modules cannot be compiled because the project contains non-Gradle Java modules, close it and reopen the `android/` folder as described in step 2. If Gradle sync fails, check **Android Studio → Settings → Build, Execution, Deployment → Build Tools → Gradle** and set **Gradle JDK** to JDK 25, matching the version pinned in `mise.toml` and the release workflow.
 
 For a USB-connected phone instead, enable **Developer Options → USB debugging**, connect and authorize it, then select it in the same device list and press **Run ▶**.
 
