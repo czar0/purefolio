@@ -21,15 +21,15 @@ test("accepts a trimmed custom semantic version", () => {
   assert.equal(result.stdout.trim(), "1.2.3-rc.1+build.5");
 });
 
-test("rejects malformed, missing, and unchanged versions", () => {
+test("rejects malformed and missing versions", () => {
   for (const [type, custom] of [
     ["custom", ""],
     ["custom", "v1.2.3"],
     ["custom", "0.1"],
-    ["custom", "0.1.0"],
   ]) {
     const result = resolveVersion(type, custom);
     assert.notEqual(result.status, 0, `${type} ${custom} should be rejected`);
   }
+  assert.equal(resolveVersion("custom", "0.1.0").stdout.trim(), "0.1.0");
   assert.notEqual(resolveVersion("unknown").status, 0);
 });

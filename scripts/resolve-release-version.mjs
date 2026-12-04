@@ -21,7 +21,4 @@ if (!version || !/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/.test
     `Choose major, minor, patch, or provide a valid custom version; got ${releaseType}`,
   );
 }
-if (version === currentVersion)
-  throw new Error("The requested release version is already current.");
-
 process.stdout.write(`${version}\n`);
