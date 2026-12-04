@@ -345,7 +345,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ needs.version-sync.outputs.tag }}
-        run: gh release create "$RELEASE_TAG" release-assets/* --repo "$GITHUB_REPOSITORY" --title "Purefolio $RELEASE_TAG" --notes-file release-notes.md --verify-tag
+        run: gh release create "$RELEASE_TAG" release-assets/* --repo "$GITHUB_REPOSITORY" --title "$RELEASE_TAG" --notes-file release-notes.md --verify-tag
       - name: Write release summary
         env:
           GH_TOKEN: ${{ github.token }}
