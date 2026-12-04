@@ -189,9 +189,13 @@ jobs:
       - name: Prepare iOS project
         run: bun run mobile:prepare
       - name: Build unsigned simulator app
-        run: xcodebuild -project ios/App/App.xcodeproj -target App -sdk iphonesimulator -configuration Release -derivedDataPath build CODE_SIGNING_ALLOWED=NO
+        env:
+          IOS_BUILD_DIR: ${{ runner.temp }}/ios-build
+        run: xcodebuild -project ios/App/App.xcodeproj -target App -sdk iphonesimulator -configuration Release CODE_SIGNING_ALLOWED=NO CONFIGURATION_BUILD_DIR="$IOS_BUILD_DIR"
       - name: Package simulator app
-        run: ditto -c -k --sequesterRsrc --keepParent build/Build/Products/Release-iphonesimulator/App.app Purefolio-iOS-Simulator.zip
+        env:
+          IOS_BUILD_DIR: ${{ runner.temp }}/ios-build
+        run: ditto -c -k --sequesterRsrc --keepParent "$IOS_BUILD_DIR/App.app" Purefolio-iOS-Simulator.zip
       - uses: actions/upload-artifact@v4
         with:
           name: ios-simulator
