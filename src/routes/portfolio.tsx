@@ -99,18 +99,22 @@ function PortfolioPage() {
   const totalCost = assets.reduce((s, h) => s + h.costUsd, 0);
   const rangeChange = total - first;
   const rangePct = first ? (rangeChange / Math.abs(first)) * 100 : 0;
-  const periodChanges = new Map(
-    assets.map((holding) => {
-      const start = hist.series.find((series) => series.symbol === holding.symbol)?.points[0];
-      const startingValue =
-        start && denomination.available
-          ? denomination.convert(
-              start.t,
-              start.v * quantityAt(p.countedTxs ?? [], holding.symbol, start.t),
-            )
-          : undefined;
-      return [holding.symbol, periodChange(holding.valueUsd, startingValue)] as const;
-    }),
+  const periodChanges = useMemo(
+    () =>
+      new Map(
+        assets.map((holding) => {
+          const start = hist.series.find((series) => series.symbol === holding.symbol)?.points[0];
+          const startingValue =
+            start && denomination.available
+              ? denomination.convert(
+                  start.t,
+                  start.v * quantityAt(p.countedTxs ?? [], holding.symbol, start.t),
+                )
+              : undefined;
+          return [holding.symbol, periodChange(holding.valueUsd, startingValue)] as const;
+        }),
+      ),
+    [assets, hist.series, denomination, p.countedTxs],
   );
   const sorted = useMemo(() => {
     const extra = closed
@@ -143,19 +147,7 @@ function PortfolioPage() {
       );
     }
     return sortedRows;
-  }, [
-    p.holdings,
-    closed,
-    assetType,
-    query,
-    sort,
-    p.countedTxs,
-    p.quotes,
-    hist.series,
-    range,
-    performance,
-    denomination.convert,
-  ]);
+  }, [allHoldings, assets, closed, assetType, query, sort, p.quotes, performance, periodChanges]);
   return (
     <AppShell
       title={pf?.name ?? "Portfolios"}

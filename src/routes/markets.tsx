@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AppShell } from "@/components/app/AppShell";
-import { AssetSearch, tickerOf } from "@/components/app/AddTransaction";
+import { AssetSearch } from "@/components/app/AddTransaction";
+import { tickerOf } from "@/components/app/asset-search-utils";
 import { AssetIcon, Card, Change, SectionTitle, Sparkline } from "@/components/app/bits";
 import { useMoney } from "@/hooks/use-money";
 import { useQuotes } from "@/hooks/use-portfolio";

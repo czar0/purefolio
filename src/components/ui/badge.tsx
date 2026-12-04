@@ -1,3 +1,5 @@
+/* UI primitives intentionally export their styling helper alongside the component. */
+/* eslint-disable react-refresh/only-export-components */
 import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 
