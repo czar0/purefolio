@@ -114,12 +114,16 @@ Run the **Release** workflow from GitHub Actions. Choose a patch, minor or major
 
 ```sh
 cp .env.example .env    # optional keys; leave blank for Yahoo prices
-docker compose up --build   # http://localhost:3000
+bun run docker:up:build   # http://localhost:3000
+bun run docker:logs       # follow logs
+bun run docker:down       # stop the container
 ```
+
+Other commands: `bun run docker:build`, `bun run docker:build:no-cache`, and `bun run docker:up`.
 
 Requires Docker Desktop or Docker Engine with the Compose plugin. Builds write to `.output`, not `dist`; the image runs the generated server configuration explicitly. Secret files, including `.env`, are excluded from the image build context; Compose passes values from `.env` only at runtime. Optional keys: `COINGECKO_API_KEY` and `FIRECRAWL_API_KEY` (enables TokenInsight ratings).
 
-If you previously built the broken image, run `docker compose build --no-cache` followed by `docker compose up`. To stop: `docker compose down`. Port 3000 must be available.
+For a clean rebuild, run `bun run docker:build:no-cache` followed by `bun run docker:up`. Port 3000 must be available.
 
 ### Phone & tablet (today)
 
