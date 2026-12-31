@@ -29,11 +29,16 @@ describe("local deployment configuration", () => {
       command: "build",
       mode: "production",
       isPreview: false,
-    });
+    } as Parameters<typeof configuration>[0]);
+    const plugins = (resolved as { plugins?: unknown[] }).plugins;
     expect(
-      resolved.plugins
-        ?.flat(Infinity)
-        .some((plugin) => typeof plugin === "object" && plugin?.name === "nitro:init"),
+      plugins?.flat(Infinity).some(
+        (plugin) =>
+          typeof plugin === "object" &&
+          plugin !== null &&
+          "name" in plugin &&
+          plugin.name === "nitro:init",
+      ),
     ).toBe(true);
   });
 
@@ -45,11 +50,16 @@ describe("local deployment configuration", () => {
       command: "build",
       mode: "production",
       isPreview: false,
-    });
+    } as Parameters<typeof configuration>[0]);
+    const plugins = (resolved as { plugins?: unknown[] }).plugins;
     expect(
-      resolved.plugins
-        ?.flat(Infinity)
-        .some((plugin) => typeof plugin === "object" && plugin?.name === "nitro:init"),
+      plugins?.flat(Infinity).some(
+        (plugin) =>
+          typeof plugin === "object" &&
+          plugin !== null &&
+          "name" in plugin &&
+          plugin.name === "nitro:init",
+      ),
     ).toBe(true);
   });
 });

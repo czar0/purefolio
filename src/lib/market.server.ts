@@ -17,6 +17,7 @@ const cache = new Map<string, { at: number; value: unknown }>();
 const MAX_CACHE = 1000;
 
 export async function getAnalystRating(symbol: string, name: string) {
+  if (symbol.startsWith("erc20:")) return { rating: null, url: "https://tokeninsight.com", error: "No verified rating mapping is available for this token contract.", source: null, suppliedDate: null };
   const slug = tokenInsightSlug(symbol, name);
   const url = `https://tokeninsight.com/en/coins/${encodeURIComponent(slug)}/rating`;
   return cached(`ti:${slug}`, 6 * 3600_000, async () => {
@@ -126,6 +127,12 @@ export const YAHOO_ALIASES: Record<string, string> = {
   "APT-USD": "APT21794-USD",
   "ZK-USD": "ZK24091-USD",
   "OP-USD": "OP-USD",
+  "POL-USD": "POL28321-USD",
+  "UNI-USD": "UNI7083-USD",
+  "CBBTC-USD": "CBBTC32994-USD",
+  "GMX-USD": "GMX11857-USD",
+  "JUP-USD": "JUP29210-USD",
+  "AERO-USD": "AERO29270-USD",
 };
 
 async function chart(symbol: string, range: string, interval: string): Promise<ChartResult | null> {
@@ -178,6 +185,7 @@ export async function getQuote(
   symbol: string,
   providers: DataProviders = DEFAULT_PROVIDERS,
 ): Promise<Quote | null> {
+  if (symbol.startsWith("erc20:")) return null;
   if (providers.crypto === "coingecko" && isCryptoSymbol(symbol)) {
     const q = (await coinGeckoQuotes([symbol])).get(symbol);
     if (q) return q;
@@ -220,7 +228,7 @@ export async function getQuotes(
   symbols: string[],
   providers: DataProviders = DEFAULT_PROVIDERS,
 ): Promise<Quote[]> {
-  const unique = [...new Set(symbols)].slice(0, 60);
+  const unique = [...new Set(symbols)].filter((s) => !s.startsWith("erc20:")).slice(0, 60);
   const gecko =
     providers.crypto === "coingecko"
       ? await coinGeckoQuotes(unique.filter(isCryptoSymbol))
@@ -252,7 +260,7 @@ export async function getHistory(
   range: RangeKey,
   providers: DataProviders = DEFAULT_PROVIDERS,
 ): Promise<{ t: number; v: number }[]> {
-  if (FIAT.has(symbol)) return [];
+  if (FIAT.has(symbol) || symbol.startsWith("erc20:")) return [];
   if (providers.crypto === "coingecko" && isCryptoSymbol(symbol)) {
     const pts = await coinGeckoHistory(symbol, range);
     if (pts.length > 1) return pts;
@@ -436,6 +444,7 @@ export async function getAssetDetails(
   assetType: AssetType,
 ): Promise<AssetDetails> {
   const market = emptyMarket();
+  if (symbol.startsWith("erc20:")) return { news: [], market, profile: null };
   let profile: AssetProfile | null = null;
   const [chartResult, newsResult, coin] = await Promise.all([
     chart(symbol, "1d", "1d"),

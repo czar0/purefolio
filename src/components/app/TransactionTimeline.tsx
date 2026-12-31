@@ -24,7 +24,8 @@ import {
 import type { Transaction, Way } from "@/lib/types";
 import { qty, useMoney } from "@/hooks/use-money";
 import { cn } from "@/lib/utils";
-import { AddTransactionDialog, type PickedAsset } from "./AddTransaction";
+import { AddTransactionDialog } from "./AddTransaction";
+import type { PickedAsset } from "./asset-search-utils";
 
 export function TransactionTimeline({
   transactions,

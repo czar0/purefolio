@@ -41,6 +41,52 @@ export interface Transaction extends SyncMeta {
   transferDirection?: "IN" | "OUT" | "INTERNAL";
   transferFrom?: string;
   transferTo?: string;
+  /** Set on rows a connection added, so later syncs only adjust that connection's own rows. */
+  connectionId?: string;
+  /** Network a multi-network wallet read this row from, so each network is tracked on its own. */
+  network?: string;
+  /** ERC-20 identity and units; unknown tickers never identify a contract. */
+  contractAddress?: string;
+  decimals?: number;
+}
+
+export type ConnectionKind = "WALLET" | "EXCHANGE";
+
+/** A linked wallet or exchange. Synced between devices; API keys are not (see ConnectionSecret). */
+export interface Connection extends SyncMeta {
+  portfolioId: string;
+  name: string;
+  kind: ConnectionKind;
+  /** Chain id for wallets, exchange id for exchanges (see connection-catalog.ts). */
+  provider: string;
+  /** Networks an "evm" wallet tracks under its one address. */
+  networks?: string[];
+  address?: string;
+  /** Entered ENS name; the resolved address above is pinned until the user reconnects. */
+  ensName?: string;
+  lastSyncedAt?: number;
+  lastError?: string;
+}
+
+/** Exchange API keys, kept only on the device where they were typed. */
+export interface ConnectionSecret {
+  id: string;
+  apiKey: string;
+  apiSecret: string;
+  passphrase?: string;
+  balanceConsent?: boolean;
+  lastNonce?: number;
+}
+
+export interface WalletBalance {
+  symbol: string;
+  ticker: string;
+  name: string;
+  amount: number;
+  /** Set when the balance was read for one network of a multi-network wallet. */
+  network?: string;
+  contractAddress?: string;
+  decimals?: number;
 }
 
 export interface WatchItem extends SyncMeta {

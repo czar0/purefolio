@@ -9,7 +9,15 @@ describe("market providers", () => {
     expect(YAHOO_ALIASES["ZK-USD"]).toBe("ZK24091-USD");
   });
   it("maps ZK to the ZKsync token on CoinGecko", () => {
-    expect(COINGECKO_IDS.ZK).toBe("zksync");
+    expect(COINGECKO_IDS["ZK"]).toBe("zksync");
+  });
+  it("maps connected wallet tokens to their own Yahoo assets, not older ticker collisions", () => {
+    expect(YAHOO_ALIASES["POL-USD"]).toBe("POL28321-USD");
+    expect(YAHOO_ALIASES["UNI-USD"]).toBe("UNI7083-USD");
+    expect(YAHOO_ALIASES["CBBTC-USD"]).toBe("CBBTC32994-USD");
+    expect(YAHOO_ALIASES["GMX-USD"]).toBe("GMX11857-USD");
+    expect(YAHOO_ALIASES["JUP-USD"]).toBe("JUP29210-USD");
+    expect(YAHOO_ALIASES["AERO-USD"]).toBe("AERO29270-USD");
   });
   it("requests matching CoinGecko day spans for chart periods", () => {
     expect(coinGeckoRangeDays("3M")).toBe("90");

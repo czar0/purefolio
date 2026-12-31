@@ -1,11 +1,21 @@
 import Dexie, { type Table } from "dexie";
-import type { Device, Portfolio, Transaction, WatchItem } from "./types";
+import type {
+  Connection,
+  ConnectionSecret,
+  Device,
+  Portfolio,
+  Transaction,
+  WatchItem,
+} from "./types";
 
 class AppDB extends Dexie {
   portfolios!: Table<Portfolio, string>;
   transactions!: Table<Transaction, string>;
   watchlist!: Table<WatchItem, string>;
   devices!: Table<Device, string>;
+  connections!: Table<Connection, string>;
+  /** Device-local: never broadcast to linked devices. */
+  connectionSecrets!: Table<ConnectionSecret, string>;
   constructor() {
     super("purefolio");
     this.version(1).stores({
@@ -14,12 +24,17 @@ class AppDB extends Dexie {
       watchlist: "id, updatedAt",
       devices: "peerId",
     });
+    this.version(2).stores({
+      transactions: "id, portfolioId, symbol, updatedAt, importKey, connectionId",
+      connections: "id, updatedAt",
+      connectionSecrets: "id",
+    });
   }
 }
 
 export const db = new AppDB();
-export type SyncTable = "portfolios" | "transactions" | "watchlist";
-export const SYNC_TABLES: SyncTable[] = ["portfolios", "transactions", "watchlist"];
+export type SyncTable = "portfolios" | "transactions" | "watchlist" | "connections";
+export const SYNC_TABLES: SyncTable[] = ["portfolios", "transactions", "watchlist", "connections"];
 
 type Listener = (table: SyncTable, rows: unknown[]) => void;
 const listeners = new Set<Listener>();

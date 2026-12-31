@@ -12,14 +12,14 @@ const assetTypeSchema = z.enum(["CRYPTO", "STOCK", "ETF", "INDEX", "FIAT", "OTHE
 
 const serverFetchQuotes = createServerFn({ method: "GET" })
   .validator((d) =>
-    z.object({ symbols: z.array(z.string().max(30)).max(60), providers: providersSchema }).parse(d),
+    z.object({ symbols: z.array(z.string().max(120)).max(60), providers: providersSchema }).parse(d),
   )
   .handler(async ({ data }) => getQuotes(data.symbols, data.providers));
 
 const serverFetchHistory = createServerFn({ method: "GET" })
   .validator((d) =>
     z
-      .object({ symbol: z.string().max(30), range: rangeSchema, providers: providersSchema })
+      .object({ symbol: z.string().max(120), range: rangeSchema, providers: providersSchema })
       .parse(d),
   )
   .handler(async ({ data }) => getHistory(data.symbol, data.range, data.providers));
@@ -28,7 +28,7 @@ const serverFetchHistories = createServerFn({ method: "GET" })
   .validator((d) =>
     z
       .object({
-        symbols: z.array(z.string().max(30)).max(20),
+        symbols: z.array(z.string().max(120)).max(20),
         range: rangeSchema,
         providers: providersSchema,
       })
@@ -51,14 +51,14 @@ const serverSearchMarket = createServerFn({ method: "GET" })
 const serverFetchAssetDetails = createServerFn({ method: "GET" })
   .validator((d) =>
     z
-      .object({ symbol: z.string().max(30), name: z.string().max(120), assetType: assetTypeSchema })
+      .object({ symbol: z.string().max(120), name: z.string().max(120), assetType: assetTypeSchema })
       .parse(d),
   )
   .handler(async ({ data }) => getAssetDetails(data.symbol, data.name, data.assetType));
 
 const serverFetchAnalystRating = createServerFn({ method: "GET" })
   .validator((d) =>
-    z.object({ symbol: z.string().min(1).max(30), name: z.string().min(1).max(120) }).parse(d),
+    z.object({ symbol: z.string().min(1).max(120), name: z.string().min(1).max(120) }).parse(d),
   )
   .handler(async ({ data }) => getAnalystRating(data.symbol, data.name));
 
@@ -67,7 +67,11 @@ export const fetchQuotes = ({
   data,
 }: {
   data: { symbols: string[]; providers?: import("./types").DataProviders };
-}) => (native() ? mobile.getQuotes(data.symbols, data.providers) : serverFetchQuotes({ data }));
+}) => {
+  const symbols = data.symbols.filter((s) => !s.startsWith("erc20:")).slice(0, 60);
+  if (!symbols.length) return Promise.resolve([]);
+  return native() ? mobile.getQuotes(symbols, data.providers) : serverFetchQuotes({ data: { ...data, symbols } });
+};
 export const fetchHistory = ({
   data,
 }: {
@@ -77,7 +81,7 @@ export const fetchHistory = ({
     providers?: import("./types").DataProviders;
   };
 }) =>
-  native()
+  data.symbol.startsWith("erc20:") ? Promise.resolve([]) : native()
     ? mobile.getHistory(data.symbol, data.range, data.providers)
     : serverFetchHistory({ data });
 export const fetchHistories = ({
@@ -93,7 +97,7 @@ export const fetchHistories = ({
     ? Promise.all(
         data.symbols.map(async (symbol) => ({
           symbol,
-          points: await mobile.getHistory(symbol, data.range, data.providers),
+          points: symbol.startsWith("erc20:") ? [] : await mobile.getHistory(symbol, data.range, data.providers),
         })),
       )
     : serverFetchHistories({ data });
@@ -104,7 +108,7 @@ export const fetchAssetDetails = ({
 }: {
   data: { symbol: string; name: string; assetType: import("./types").AssetType };
 }) =>
-  native()
+  !data.symbol.startsWith("erc20:") && native()
     ? mobile.getAssetDetails(data.symbol, data.name, data.assetType)
     : serverFetchAssetDetails({ data });
 export const fetchAnalystRating = ({ data }: { data: { symbol: string; name: string } }) =>

@@ -1,13 +1,10 @@
-import { Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { Banknote, Plus, Upload, PencilLine } from "lucide-react";
+import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { AddTransactionDialog } from "./AddTransaction";
+import { ConnectionFlow } from "@/components/connections/ConnectionFlow";
 
 export function AddPortfolioEntry() {
   const [open, setOpen] = useState(false);
-  const [manual, setManual] = useState(false);
   return (
     <>
       <Button
@@ -18,39 +15,7 @@ export function AddPortfolioEntry() {
       >
         <Plus />
       </Button>
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="w-[calc(100%-2rem)] max-w-md" aria-describedby={undefined}>
-          <DialogHeader>
-            <DialogTitle>Add to your portfolio</DialogTitle>
-          </DialogHeader>
-          <div className="divide-y divide-border">
-            <Button
-              variant="ghost"
-              className="h-20 w-full justify-start gap-4 text-base"
-              onClick={() => {
-                setOpen(false);
-                setManual(true);
-              }}
-            >
-              <PencilLine />
-              Add Manual Transaction
-            </Button>
-            <Button variant="ghost" className="h-20 w-full justify-start gap-4 text-base" asChild>
-              <Link to="/import" onClick={() => setOpen(false)}>
-                <Upload />
-                Import Excel / CSV File
-              </Link>
-            </Button>
-            <Button variant="ghost" className="h-20 w-full justify-start gap-4 text-base" asChild>
-              <Link to="/cash" onClick={() => setOpen(false)}>
-                <Banknote />
-                Manage Available Cash
-              </Link>
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
-      <AddTransactionDialog open={manual} onOpenChange={setManual} />
+      <ConnectionFlow open={open} onOpenChange={setOpen} />
     </>
   );
 }

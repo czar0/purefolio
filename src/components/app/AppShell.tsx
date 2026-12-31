@@ -2,6 +2,7 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { useLiveQuery } from "dexie-react-hooks";
 import {
   BarChart3,
+  Cable,
   Eye,
   EyeOff,
   Home,
@@ -157,6 +158,7 @@ export function AppShell({
                 {settings.hideBalances ? "Show balances" : "Hide balances"}
               </button>
               {[
+                { to: "/connections", label: "Connections", icon: Cable },
                 { to: "/devices", label: "Linked devices", icon: Smartphone },
                 { to: "/import", label: "Import portfolio", icon: Upload },
                 { to: "/settings", label: "Settings", icon: Settings },

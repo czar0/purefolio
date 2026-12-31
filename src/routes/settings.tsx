@@ -57,7 +57,7 @@ function SettingsPage() {
             options={THEMES}
             value={themeLabel}
             onChange={(v) => setSettings({ theme: v.toLowerCase() as Theme })}
-            className="rounded-full bg-muted p-1"
+            className="rounded-full bg-muted p-1 [&_[aria-selected=true]]:bg-primary [&_[aria-selected=true]]:text-primary-foreground"
           />
         </div>
         <div>
@@ -66,7 +66,7 @@ function SettingsPage() {
             options={DISPLAY_CURRENCIES}
             value={s.currency}
             onChange={(v) => setSettings({ currency: v })}
-            className="rounded-full bg-muted p-1"
+            className="rounded-full bg-muted p-1 [&_[aria-selected=true]]:bg-primary [&_[aria-selected=true]]:text-primary-foreground"
           />
         </div>
         <div className="flex items-center justify-between">
@@ -109,7 +109,7 @@ function SettingsPage() {
                 providers: { ...s.providers, crypto: v === "CoinGecko" ? "coingecko" : "yahoo" },
               })
             }
-            className="rounded-full bg-muted p-1"
+            className="rounded-full bg-muted p-1 [&_[aria-selected=true]]:bg-primary [&_[aria-selected=true]]:text-primary-foreground"
           />
           <p className="mt-2 text-xs text-muted-foreground">
             Yahoo Finance is the default for faster loading. CoinGecko remains available; its free
@@ -137,7 +137,7 @@ function SettingsPage() {
             options={["Yahoo Finance"] as const}
             value="Yahoo Finance"
             onChange={() => setSettings({ providers: { ...s.providers, market: "yahoo" } })}
-            className="rounded-full bg-muted p-1"
+            className="rounded-full bg-muted p-1 [&_[aria-selected=true]]:bg-primary [&_[aria-selected=true]]:text-primary-foreground"
           />
         </div>
       </Card>

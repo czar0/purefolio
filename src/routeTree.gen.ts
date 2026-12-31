@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as CashRouteImport } from './routes/cash'
+import { Route as ConnectionsRouteImport } from './routes/connections'
 import { Route as DevicesRouteImport } from './routes/devices'
 import { Route as FollowingRouteImport } from './routes/following'
 import { Route as ImportRouteImport } from './routes/import'
@@ -28,6 +29,11 @@ const IndexRoute = IndexRouteImport.update({
 const CashRoute = CashRouteImport.update({
   id: '/cash',
   path: '/cash',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ConnectionsRoute = ConnectionsRouteImport.update({
+  id: '/connections',
+  path: '/connections',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DevicesRoute = DevicesRouteImport.update({
@@ -74,6 +80,7 @@ const AssetIdRoute = AssetIdRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/cash': typeof CashRoute
+  '/connections': typeof ConnectionsRoute
   '/devices': typeof DevicesRoute
   '/following': typeof FollowingRoute
   '/import': typeof ImportRoute
@@ -86,6 +93,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/cash': typeof CashRoute
+  '/connections': typeof ConnectionsRoute
   '/devices': typeof DevicesRoute
   '/following': typeof FollowingRoute
   '/import': typeof ImportRoute
@@ -99,6 +107,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/cash': typeof CashRoute
+  '/connections': typeof ConnectionsRoute
   '/devices': typeof DevicesRoute
   '/following': typeof FollowingRoute
   '/import': typeof ImportRoute
@@ -113,6 +122,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/cash'
+    | '/connections'
     | '/devices'
     | '/following'
     | '/import'
@@ -125,6 +135,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/cash'
+    | '/connections'
     | '/devices'
     | '/following'
     | '/import'
@@ -137,6 +148,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/cash'
+    | '/connections'
     | '/devices'
     | '/following'
     | '/import'
@@ -150,6 +162,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   CashRoute: typeof CashRoute
+  ConnectionsRoute: typeof ConnectionsRoute
   DevicesRoute: typeof DevicesRoute
   FollowingRoute: typeof FollowingRoute
   ImportRoute: typeof ImportRoute
@@ -174,6 +187,13 @@ declare module '@tanstack/react-router' {
       path: '/cash'
       fullPath: '/cash'
       preLoaderRoute: typeof CashRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/connections': {
+      id: '/connections'
+      path: '/connections'
+      fullPath: '/connections'
+      preLoaderRoute: typeof ConnectionsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/devices': {
@@ -238,6 +258,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   CashRoute: CashRoute,
+  ConnectionsRoute: ConnectionsRoute,
   DevicesRoute: DevicesRoute,
   FollowingRoute: FollowingRoute,
   ImportRoute: ImportRoute,
