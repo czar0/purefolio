@@ -1,78 +1,83 @@
+import { EVM_NETWORKS } from "./evm-networks";
+
 /** Default public destinations. Custom destinations stay on this device until a scan. */
-export const DEFAULT_WALLET_RPCS: Record<string, string[]> = {
-  ethereum: [
-    "https://cloudflare-eth.com",
-    "https://eth.drpc.org",
-    "https://1rpc.io/eth",
-    "https://ethereum-rpc.publicnode.com",
-  ],
-  base: [
-    "https://mainnet.base.org",
-    "https://base.drpc.org",
-    "https://1rpc.io/base",
-    "https://base-rpc.publicnode.com",
-  ],
-  arbitrum: [
-    "https://arb1.arbitrum.io/rpc",
-    "https://arbitrum.drpc.org",
-    "https://1rpc.io/arb",
-    "https://arbitrum-one-rpc.publicnode.com",
-  ],
-  optimism: [
-    "https://mainnet.optimism.io",
-    "https://optimism.drpc.org",
-    "https://1rpc.io/op",
-    "https://optimism-rpc.publicnode.com",
-  ],
-  polygon: [
-    "https://polygon-bor-rpc.publicnode.com",
-    "https://polygon.drpc.org",
-    "https://1rpc.io/polygon",
-  ],
-  bsc: [
-    "https://bsc-dataseed.bnbchain.org",
-    "https://1rpc.io/bnb",
-    "https://bsc-rpc.publicnode.com",
-  ],
-  avalanche: [
-    "https://api.avax.network/ext/bc/C/rpc",
-    "https://1rpc.io/avax/c",
-    "https://avalanche-c-chain-rpc.publicnode.com",
-  ],
-};
+export const DEFAULT_WALLET_RPCS: Record<string, string[]> = Object.fromEntries(
+  EVM_NETWORKS.map(({ id, rpcs }) => [id, rpcs]),
+);
 export const WALLET_RPCS_STORAGE_KEY = "purefolio-custom-rpcs";
 export const WALLET_RPCS = DEFAULT_WALLET_RPCS;
-export function getCustomRpcs(): Record<string, string[]> {
-  if (typeof window === "undefined") return DEFAULT_WALLET_RPCS;
+const PRIVATE_HOST =
+  /(^localhost$|\.localhost$|\.local$|^127\.|^10\.|^192\.168\.|^169\.254\.|^172\.(1[6-9]|2\d|3[01])\.|^0\.|^\[?(::1|fc[0-9a-f]{2}:|fd[0-9a-f]{2}:|fe80:))/i;
+export function normalizeRpcUrl(value: string): string | null {
+  if (typeof value !== "string" || value.length > 2048) return null;
   try {
-    const raw = localStorage.getItem(WALLET_RPCS_STORAGE_KEY);
-    return raw ? { ...DEFAULT_WALLET_RPCS, ...JSON.parse(raw) } : DEFAULT_WALLET_RPCS;
+    const url = new URL(value.trim());
+    if (
+      url.protocol !== "https:" ||
+      url.username ||
+      url.password ||
+      url.hash ||
+      PRIVATE_HOST.test(url.hostname)
+    )
+      return null;
+    return url.toString().replace(/\/$/, "");
   } catch {
-    return DEFAULT_WALLET_RPCS;
+    return null;
   }
 }
+export function normalizeRpcList(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return [
+    ...new Set(
+      value
+        .slice(0, 8)
+        .map((v) => normalizeRpcUrl(v))
+        .filter((v): v is string => !!v),
+    ),
+  ];
+}
+export function getCustomRpcs(): Record<string, string[]> {
+  const output = { ...DEFAULT_WALLET_RPCS };
+  if (typeof window === "undefined") return output;
+  try {
+    const raw: unknown = JSON.parse(localStorage.getItem(WALLET_RPCS_STORAGE_KEY) ?? "{}");
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return output;
+    for (const network of Object.keys(DEFAULT_WALLET_RPCS)) {
+      const entries = normalizeRpcList((raw as Record<string, unknown>)[network]);
+      if (entries.length) output[network] = entries;
+    }
+  } catch {
+    /* Bad storage falls back to defaults per network. */
+  }
+  return output;
+}
 export function saveCustomRpcs(rpcs: Record<string, string[]>): void {
-  localStorage.setItem(WALLET_RPCS_STORAGE_KEY, JSON.stringify(rpcs));
+  const stored: Record<string, string[]> = {};
+  for (const [network, defaults] of Object.entries(DEFAULT_WALLET_RPCS)) {
+    const entries = normalizeRpcList(rpcs[network]);
+    if (entries.length && JSON.stringify(entries) !== JSON.stringify(defaults))
+      stored[network] = entries;
+  }
+  localStorage.setItem(WALLET_RPCS_STORAGE_KEY, JSON.stringify(stored));
 }
 export function resetCustomRpcs(): void {
   localStorage.removeItem(WALLET_RPCS_STORAGE_KEY);
 }
-export const CHAIN_IDS: Record<string, number> = {
-  ethereum: 1,
-  base: 8453,
-  arbitrum: 42161,
-  optimism: 10,
-  polygon: 137,
-  bsc: 56,
-  avalanche: 43114,
-};
-export const BLOCKSCOUT_HOSTS: Record<string, string> = {
-  ethereum: "https://eth.blockscout.com",
-  base: "https://base.blockscout.com",
-  arbitrum: "https://arbitrum.blockscout.com",
-  optimism: "https://optimism.blockscout.com",
-  polygon: "https://polygon.blockscout.com",
-};
+export const CHAIN_IDS: Record<string, number> = Object.fromEntries(
+  EVM_NETWORKS.map(({ id, chainId }) => [id, chainId]),
+);
+export const BLOCKSCOUT_HOSTS: Record<string, string> = Object.fromEntries(
+  EVM_NETWORKS.filter((network) => network.blockscout).map(({ id, blockscout }) => [
+    id,
+    blockscout!,
+  ]),
+);
+export const ROUTESCAN_APIS: Record<string, string> = Object.fromEntries(
+  EVM_NETWORKS.filter((network) => network.routescanApi).map(({ id, routescanApi }) => [
+    id,
+    routescanApi!,
+  ]),
+);
 export const EVM_SOURCE_NOTICE =
   "Blockscout, Routescan, dRPC, 1RPC, PublicNode and official chain nodes";
 export function isEnsName(value: string): boolean {

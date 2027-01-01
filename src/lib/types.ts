@@ -48,6 +48,8 @@ export interface Transaction extends SyncMeta {
   /** ERC-20 identity and units; unknown tickers never identify a contract. */
   contractAddress?: string;
   decimals?: number;
+  /** Explorer link for imported on-chain activity. */
+  externalUrl?: string;
 }
 
 export type ConnectionKind = "WALLET" | "EXCHANGE";
@@ -65,6 +67,8 @@ export interface Connection extends SyncMeta {
   /** Entered ENS name; the resolved address above is pinned until the user reconnects. */
   ensName?: string;
   lastSyncedAt?: number;
+  /** Inclusive watermark for indexed EVM transfer history. */
+  historySyncedAt?: number;
   lastError?: string;
 }
 

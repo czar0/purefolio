@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { cn } from "@/lib/utils";
+import { EVM_NETWORKS, EVM_WALLET, WALLET_OPTIONS } from "@/lib/connection-catalog";
 
 export type LogoGroup = "chain" | "exchange" | "broker";
 
@@ -36,7 +37,8 @@ export function ProviderLogo({
   className?: string;
 }) {
   const [failed, setFailed] = useState(false);
-  const url = LOGOS.get(`${group}-${group === "chain" && id === "evm" ? "ethereum" : id}`);
+  const logoId = group === "chain" && id === EVM_WALLET.id ? (EVM_NETWORKS[0]?.id ?? id) : id;
+  const url = LOGOS.get(`${group}-${logoId}`);
   const box = cn(
     "flex shrink-0 items-center justify-center overflow-hidden border border-border bg-card",
     SIZES[size],
@@ -98,11 +100,7 @@ export function LogoStack({
 }
 
 export const FEATURED = {
-  chain: [
-    { id: "bitcoin", name: "Bitcoin" },
-    { id: "ethereum", name: "Ethereum" },
-    { id: "solana", name: "Solana" },
-  ],
+  chain: WALLET_OPTIONS.slice(0, 3).map(({ id, name }) => ({ id, name })),
   exchange: [
     { id: "binance", name: "Binance" },
     { id: "kraken", name: "Kraken" },

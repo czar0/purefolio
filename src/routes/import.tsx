@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useLiveQuery } from "dexie-react-hooks";
 import { FileSpreadsheet } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/app/AppShell";
 import { AssetIcon, Card, SectionTitle } from "@/components/app/bits";
@@ -17,6 +17,10 @@ import { qty } from "@/hooks/use-money";
 import { setSettings, useSettings } from "@/hooks/use-settings";
 
 export const Route = createFileRoute("/import")({
+  validateSearch: (search: Record<string, unknown>): { portfolioId?: string } =>
+    typeof search["portfolioId"] === "string"
+      ? { portfolioId: search["portfolioId"] as string }
+      : {},
   head: () => ({
     meta: [
       { title: "Import portfolio — Purefolio" },
@@ -38,6 +42,7 @@ export const Route = createFileRoute("/import")({
 
 function ImportPage() {
   const navigate = useNavigate();
+  const { portfolioId: requestedPortfolioId } = Route.useSearch();
   const { portfolioId } = useSettings();
   const portfolios = useLiveQuery(
     async () => (await db.portfolios.toArray()).filter((p) => !p.deleted),
@@ -49,7 +54,15 @@ function ImportPage() {
     name: string;
     file: string;
   } | null>(null);
-  const [target, setTarget] = useState<string>(portfolioId === "all" ? "new" : portfolioId);
+  const [target, setTarget] = useState<string>(
+    requestedPortfolioId ?? (portfolioId === "all" ? "new" : portfolioId),
+  );
+  useEffect(() => {
+    if (!portfolios) return;
+    const requested = portfolios.find((p) => p.id === requestedPortfolioId);
+    if (requested) setTarget(requested.id);
+    else if (requestedPortfolioId) setTarget(portfolioId === "all" ? "new" : portfolioId);
+  }, [portfolios, requestedPortfolioId, portfolioId]);
   const [busy, setBusy] = useState(false);
 
   const onFile = async (f: File) => {

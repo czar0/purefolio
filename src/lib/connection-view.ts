@@ -2,23 +2,18 @@
 import { providerName, connectionNetworks, EVM_WALLET } from "./connection-catalog";
 import { supportsExchange } from "./exchange-providers";
 import type { Connection } from "./types";
+import { DEFAULT_EVM_NETWORK_ID, evmNetwork } from "./evm-networks";
+import { NON_EVM_EXPLORERS } from "./non-evm-networks";
 
 export type ConnectionFilter = "all" | "wallets" | "exchanges";
-const EXPLORERS: Record<string, string> = {
-  bitcoin: "https://mempool.space/address/",
-  ethereum: "https://etherscan.io/address/",
-  base: "https://basescan.org/address/",
-  arbitrum: "https://arbiscan.io/address/",
-  optimism: "https://optimistic.etherscan.io/address/",
-  polygon: "https://polygonscan.com/address/",
-  bsc: "https://bscscan.com/address/",
-  avalanche: "https://snowtrace.io/address/",
-  solana: "https://solscan.io/account/",
-  cardano: "https://cardanoscan.io/address/",
-};
-
 export function explorerUrl(conn: Connection): string | undefined {
-  const base = EXPLORERS[conn.provider === EVM_WALLET.id ? (connectionNetworks(conn)[0] ?? "ethereum") : conn.provider];
+  const network =
+    conn.provider === EVM_WALLET.id
+      ? (connectionNetworks(conn)[0] ?? DEFAULT_EVM_NETWORK_ID)
+      : conn.provider;
+  const base = evmNetwork(network)
+    ? `${evmNetwork(network)!.explorer.replace(/\/$/, "")}/address/`
+    : NON_EVM_EXPLORERS[network];
   return conn.kind === "WALLET" && conn.address && base
     ? `${base}${encodeURIComponent(conn.address)}`
     : undefined;
@@ -72,7 +67,11 @@ export function filterConnections(
     if (filter === "wallets" && c.kind !== "WALLET") return false;
     if (filter === "exchanges" && c.kind !== "EXCHANGE") return false;
     if (!q) return true;
-    return `${c.name} ${providerName(c.kind, c.provider)} ${c.address ?? ""} ${c.ensName ?? ""} ${connectionNetworks(c).map((id) => providerName("WALLET", id)).join(" ")}`
+    return `${c.name} ${providerName(c.kind, c.provider)} ${c.address ?? ""} ${c.ensName ?? ""} ${connectionNetworks(
+      c,
+    )
+      .map((id) => providerName("WALLET", id))
+      .join(" ")}`
       .toLowerCase()
       .includes(q);
   });

@@ -33,6 +33,7 @@ import {
   isValidAddress,
   WALLET_OPTIONS,
   EVM_WALLET,
+  EVM_NETWORKS,
   claimedNetworks,
   type Broker,
 } from "@/lib/connection-catalog";
@@ -40,8 +41,9 @@ import { supportsExchange, exchangeScope } from "@/lib/exchange-providers";
 import { fetchExchangeBalances } from "@/lib/exchange.functions";
 import { syncExchange } from "@/lib/exchange-sync";
 import { applyBalances, reconcileBalances } from "@/lib/connection-sync";
-import type { Connection } from "@/lib/types";
-import { fetchWalletBalances } from "@/lib/wallet.functions";
+import type { Connection, Transaction } from "@/lib/types";
+import { fetchWalletBalances, fetchWalletHistory } from "@/lib/wallet.functions";
+import { evmNetwork } from "@/lib/evm-networks";
 
 import {
   EVM_SOURCE_NOTICE,
@@ -52,13 +54,10 @@ import {
   saveCustomRpcs,
 } from "@/lib/wallet-sources";
 import { useWalletAddress } from "./use-wallet-address";
+import { RpcSourcesDialog } from "./RpcSourcesDialog";
 import { ProviderLogo, LogoStack, FEATURED } from "./ProviderLogo";
-import {
-  useWalletScan,
-  NetworkSelector,
-  WalletReadStatus,
-  TransactionPreview,
-} from "./WalletReview";
+import { NetworkSelector, WalletReadStatus, TransactionPreview } from "./WalletReview";
+import { useWalletScan } from "./use-wallet-scan";
 
 export type ConnectionStep = "hub" | "wallets" | "exchanges" | "brokers";
 type Step =
@@ -129,13 +128,20 @@ export function ConnectionFlow({
   const [consent, setConsent] = useState(false);
   const [hasFetched, setHasFetched] = useState(false);
   const [customRpcs, setCustomRpcs] = useState(getCustomRpcs);
+  const [rpcDialog, setRpcDialog] = useState(false);
   const [apiKey, setApiKey] = useState("");
   const [apiSecret, setApiSecret] = useState("");
   const [passphrase, setPassphrase] = useState("");
   const [error, setError] = useState("");
   const [manual, setManual] = useState(false);
   const readWallet = useServerFn(fetchWalletBalances);
+  const readWalletHistory = useServerFn(fetchWalletHistory);
   const readExchange = useServerFn(fetchExchangeBalances);
+  const [previewHistory, setPreviewHistory] = useState<{
+    key: string;
+    rows: Transaction[];
+    loading: boolean;
+  }>({ key: "", rows: [], loading: false });
   const connections = useLiveQuery(() => db.connections.toArray(), []);
   useEffect(() => {
     setHasFetched(false);
@@ -158,13 +164,76 @@ export function ConnectionFlow({
     [],
     customRpcs,
   );
+  const previewNetworks = multiWallet && scan.ready ? [...scan.selected].sort() : [];
+  const previewNetworkIds = previewNetworks.join(",");
+  const previewHistoryKey = previewNetworkIds ? `${publicAddress}|${previewNetworkIds}` : "";
+  useEffect(() => {
+    if (!previewHistoryKey) {
+      setPreviewHistory({ key: "", rows: [], loading: false });
+      return;
+    }
+    let cancelled = false;
+    const portfolio = portfolioId || portfolios?.[0]?.id || "preview";
+    setPreviewHistory({ key: previewHistoryKey, rows: [], loading: true });
+    void (async () => {
+      const rows: Transaction[] = [];
+      for (const network of previewNetworkIds.split(",")) {
+        try {
+          const result = await readWalletHistory({
+            data: {
+              connectionId: "preview",
+              portfolioId: portfolio,
+              name: name.trim() || "Wallet",
+              address: publicAddress,
+              network,
+              since: "1970-01-01T00:00:00.000Z",
+              maxPages: 20,
+            },
+          });
+          rows.push(...result.rows);
+        } catch {
+          /* The balance preview remains available when an explorer is offline. */
+        }
+        if (cancelled) return;
+      }
+      if (!cancelled)
+        setPreviewHistory({
+          key: previewHistoryKey,
+          rows: rows.sort((a, b) => Date.parse(b.date) - Date.parse(a.date)),
+          loading: false,
+        });
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    previewHistoryKey,
+    previewNetworkIds,
+    publicAddress,
+    portfolioId,
+    portfolios,
+    name,
+    readWalletHistory,
+  ]);
+  const previewHistoryRows = previewHistory.key === previewHistoryKey ? previewHistory.rows : [];
+  const previewHistoryReady =
+    !multiWallet ||
+    !previewHistoryKey ||
+    (previewHistory.key === previewHistoryKey && !previewHistory.loading);
   const previewRows = scan.ready
-    ? reconcileBalances(
-        { id: "preview", portfolioId: portfolioId || portfolios?.[0]?.id || "", name: name.trim() },
-        [],
-        scan.balances,
-        scan.date,
-      )
+    ? [
+        ...previewHistoryRows,
+        ...reconcileBalances(
+          {
+            id: "preview",
+            portfolioId: portfolioId || portfolios?.[0]?.id || "",
+            name: name.trim(),
+          },
+          previewHistoryRows,
+          scan.balances,
+          scan.date,
+        ),
+      ].sort((a, b) => Date.parse(b.date) - Date.parse(a.date))
     : [];
   const previewPortfolio =
     portfolios?.find((p) => p.id === (portfolioId || portfolios?.[0]?.id))?.name ??
@@ -181,6 +250,8 @@ export function ConnectionFlow({
       if (kind === "WALLET") {
         if (!consent || !scan.ready)
           throw new Error("Check the address and preview its balances before connecting.");
+        if (multiWallet && !previewHistoryReady)
+          throw new Error("Wait for transaction dates to finish loading before connecting.");
         if (multiWallet) {
           const occupied = claimedNetworks(existing, publicAddress);
           if (scan.selected.some((id) => occupied.has(id)))
@@ -237,6 +308,17 @@ export function ConnectionFlow({
       await save("connections", [conn]);
       if (kind === "WALLET") {
         try {
+          if (multiWallet && previewHistoryRows.length)
+            await save(
+              "transactions",
+              previewHistoryRows.map((row) => ({
+                ...row,
+                id: row.id.replace(/^preview:/, `${conn.id}:`),
+                connectionId: conn.id,
+                portfolioId: pid,
+                exchange: uniqueName,
+              })),
+            );
           // Commit exactly the reviewed snapshot, not a second lookup with possibly changed balances.
           const result = await applyBalances(conn, scan.balances, [], scan.date, scan.warnings);
           toast.success(`Wallet connected · ${result.assets} assets found`);
@@ -313,6 +395,7 @@ export function ConnectionFlow({
             : "hub",
     );
   const listQuery = search.trim().toLowerCase();
+  const targetPortfolioId = portfolioId || portfolios?.[0]?.id;
   const portfolioPicker = (
     <div className="space-y-2">
       <Label htmlFor="connection-portfolio">Portfolio to import to</Label>
@@ -405,7 +488,11 @@ export function ConnectionFlow({
                     className="h-auto w-full justify-start whitespace-normal px-2 py-4 text-left"
                     asChild
                   >
-                    <Link to="/import" onClick={() => onOpenChange(false)}>
+                    <Link
+                      to="/import"
+                      search={targetPortfolioId ? { portfolioId: targetPortfolioId } : {}}
+                      onClick={() => onOpenChange(false)}
+                    >
                       <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-tag-transfer/40 bg-tag-transfer/10 text-tag-transfer">
                         <Upload />
                       </span>
@@ -487,14 +574,14 @@ export function ConnectionFlow({
                       >
                         <ProviderLogo
                           group="chain"
-                          id={c.id === EVM_WALLET.id ? "ethereum" : c.id}
+                          id={c.id === EVM_WALLET.id ? (EVM_NETWORKS[0]?.id ?? c.id) : c.id}
                           name={c.name}
                         />
                         <span>
                           <span className="block text-sm font-bold">{c.name}</span>
                           <span className="text-xs text-muted-foreground">
                             {c.family === "evm"
-                              ? "Ethereum, Base, Arbitrum, Optimism, Polygon, BNB & Avalanche"
+                              ? "All configured EVM networks"
                               : c.family === "solana"
                                 ? "SOL + selected tokens"
                                 : `${c.ticker} balance`}
@@ -559,15 +646,27 @@ export function ConnectionFlow({
                     v.name.toLowerCase().includes(listQuery) ||
                     ("family" in v &&
                       v.id === EVM_WALLET.id &&
-                      "ethereum base arbitrum optimism polygon bnb avalanche metamask".includes(
-                        listQuery,
-                      )) ||
+                      `${EVM_NETWORKS.map((network) => `${network.name} ${network.id} ${network.ticker}`).join(" ")} metamask`
+                        .toLowerCase()
+                        .includes(listQuery)) ||
                     ("ticker" in v && String(v.ticker).toLowerCase().includes(listQuery)) ||
                     ("region" in v && String(v.region).toLowerCase().includes(listQuery)),
                 ) && (
                   <p className="py-8 text-center text-sm text-muted-foreground">
                     No matches. Try another name.
                   </p>
+                )}
+                {step === "brokers" && (
+                  <Button className="mt-3 w-full" variant="outline" asChild>
+                    <Link
+                      to="/import"
+                      search={targetPortfolioId ? { portfolioId: targetPortfolioId } : {}}
+                      onClick={() => onOpenChange(false)}
+                    >
+                      <Upload />
+                      Import statement CSV
+                    </Link>
+                  </Button>
                 )}
               </>
             )}
@@ -746,11 +845,21 @@ export function ConnectionFlow({
                           Wallet data sources
                         </summary>
                         <div className="mt-3 space-y-2">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setRpcDialog(true)}
+                          >
+                            Configure RPC sources
+                          </Button>
                           {Object.entries(customRpcs).map(([id, urls]) => (
                             <p key={id} className="break-all">
                               <strong>{chainById(id)?.name}:</strong> {urls.join(" · ")}
                               {BLOCKSCOUT_HOSTS[id] ? ` · ${BLOCKSCOUT_HOSTS[id]}` : ""}
-                              {id === "ethereum" || id === "avalanche" ? " · api.routescan.io" : ""}
+                              {evmNetwork(id)?.routescanApi
+                                ? ` · ${new URL(evmNetwork(id)!.routescanApi!).host}`
+                                : ""}
                             </p>
                           ))}
                           <p>
@@ -808,6 +917,7 @@ export function ConnectionFlow({
                         rows={previewRows}
                         portfolioName={previewPortfolio}
                         date={scan.date}
+                        loading={!previewHistoryReady}
                       />
                     )}
                     {multiWallet && scan.complete && !scan.selected.length && (
@@ -907,7 +1017,7 @@ export function ConnectionFlow({
                     !consent ||
                     !name.trim() ||
                     (step === "wallet-form"
-                      ? !publicAddress || !scan.ready
+                      ? !publicAddress || !scan.ready || !previewHistoryReady
                       : !apiKey.trim() ||
                         !apiSecret.trim() ||
                         (!!exchange?.passphrase && !passphrase.trim()))
@@ -965,7 +1075,11 @@ export function ConnectionFlow({
                   a raw broker statement may need conversion.
                 </p>
                 <Button className="w-full" asChild>
-                  <Link to="/import" onClick={() => onOpenChange(false)}>
+                  <Link
+                    to="/import"
+                    search={targetPortfolioId ? { portfolioId: targetPortfolioId } : {}}
+                    onClick={() => onOpenChange(false)}
+                  >
                     <Upload />
                     Import transactions instead
                   </Link>
@@ -1017,6 +1131,11 @@ export function ConnectionFlow({
         </DialogContent>
       </Dialog>
       <AddTransactionDialog open={manual} onOpenChange={setManual} />
+      <RpcSourcesDialog
+        open={rpcDialog}
+        onOpenChange={setRpcDialog}
+        onSaved={() => setCustomRpcs(getCustomRpcs())}
+      />
     </>
   );
 }

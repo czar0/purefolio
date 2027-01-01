@@ -221,7 +221,18 @@ export function TransactionTimeline({
                       ? `${WAY_LABELS[t.way]} · My Wallet`
                       : WAY_LABELS[t.way]}
                 </span>
-                <p className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{when}</p>
+                {t.externalUrl ? (
+                  <a
+                    className="min-w-0 flex-1 truncate text-xs text-muted-foreground underline-offset-2 hover:underline"
+                    href={t.externalUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    {when}
+                  </a>
+                ) : (
+                  <p className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{when}</p>
+                )}
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button

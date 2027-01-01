@@ -3,6 +3,7 @@ import { db, remove, save } from "./db";
 import type { Connection, Transaction, WalletBalance } from "./types";
 import type { WalletToken } from "./wallet-sources";
 import type { WalletBalancesResult } from "./wallet.functions";
+import { getCustomRpcs } from "./wallet-sources";
 
 const assetKey = (network: string | undefined, symbol: string) => `${network ?? ""}|${symbol}`;
 
@@ -66,26 +67,60 @@ export function trackedWalletTokens(rows: Transaction[]): WalletToken[] {
   const tokens = new Map<string, WalletToken>();
   for (const t of rows) {
     if (t.deleted || !t.contractAddress || t.decimals === undefined) continue;
-    tokens.set(`${t.network ?? ""}:${t.contractAddress}`, { contractAddress: t.contractAddress, decimals: t.decimals, symbol: t.symbol, ticker: t.ticker, name: t.name, ...(t.network ? { network: t.network } : {}) });
+    tokens.set(`${t.network ?? ""}:${t.contractAddress}`, {
+      contractAddress: t.contractAddress,
+      decimals: t.decimals,
+      symbol: t.symbol,
+      ticker: t.ticker,
+      name: t.name,
+      ...(t.network ? { network: t.network } : {}),
+    });
   }
   return [...tokens.values()];
 }
 
 export type FetchBalances = (a: {
-  data: { chain: string; address: string; networks?: string[]; tokens?: WalletToken[] };
+  data: {
+    chain: string;
+    address: string;
+    networks?: string[];
+    tokens?: WalletToken[];
+    customRpcs?: Record<string, string[]>;
+  };
 }) => Promise<WalletBalancesResult>;
 
+export type FetchWalletHistory = (a: {
+  data: {
+    connectionId: string;
+    portfolioId: string;
+    name: string;
+    address: string;
+    network: string;
+    since: string;
+  };
+}) => Promise<{ rows: Transaction[]; complete: boolean }>;
+
 /** Balances of the chosen networks only; balances without a network always count. */
-export function balancesForNetworks(balances: WalletBalance[], networks: string[]): WalletBalance[] {
+export function balancesForNetworks(
+  balances: WalletBalance[],
+  networks: string[],
+): WalletBalance[] {
   return balances.filter((b) => !b.network || networks.includes(b.network));
 }
 
 /** Records the difference between a connection's own rows and the balances just read. */
-export async function applyBalances(conn: Connection, balances: WalletBalance[], failed: string[] = [], date = new Date().toISOString(), warnings: string[] = []) {
+export async function applyBalances(
+  conn: Connection,
+  balances: WalletBalance[],
+  failed: string[] = [],
+  date = new Date().toISOString(),
+  warnings: string[] = [],
+) {
   const existing = await db.transactions.where("connectionId").equals(conn.id).toArray();
   const rows = reconcileBalances(conn, existing, balances, date);
   if (rows.length) await save("transactions", rows);
-  const next: Connection = { ...conn, lastSyncedAt: Date.now() };
+  const latest = await db.connections.get(conn.id);
+  const next: Connection = { ...conn, ...latest, lastSyncedAt: Date.now() };
   delete next.lastError;
   if (failed.length)
     next.lastError = `${failed.map((id) => chainById(id)?.name ?? id).join(", ")} couldn't be read this time. Other networks are up to date.`;
@@ -99,7 +134,11 @@ export async function applyBalances(conn: Connection, balances: WalletBalance[],
 }
 
 /** Reads a wallet's balances and records the difference. Throws with a readable message. */
-export async function syncConnection(conn: Connection, fetchBalances: FetchBalances) {
+export async function syncConnection(
+  conn: Connection,
+  fetchBalances: FetchBalances,
+  fetchHistory?: FetchWalletHistory,
+) {
   if (conn.kind === "WALLET" && !conn.address)
     throw new Error("Syncing isn't available for this connection yet.");
   const multi = conn.kind === "WALLET" && conn.provider === EVM_WALLET.id;
@@ -114,29 +153,89 @@ export async function syncConnection(conn: Connection, fetchBalances: FetchBalan
   let res: WalletBalancesResult;
   try {
     res = await fetchBalances({
-      data: { chain: conn.provider, address: conn.address ?? "", ...(multi ? { networks } : {}), ...(tokens.length ? { tokens } : {}) },
+      data: {
+        chain: conn.provider,
+        address: conn.address ?? "",
+        ...(multi ? { networks, customRpcs: getCustomRpcs() } : {}),
+        ...(tokens.length ? { tokens } : {}),
+      },
     });
   } catch {
-    res = { ok: false, error: "This connection couldn't be read right now. Check your keys and try again." };
+    res = {
+      ok: false,
+      error: "This connection couldn't be read right now. Check your keys and try again.",
+    };
   }
   if (!res.ok) {
     await save("connections", [{ ...conn, lastError: res.error }]);
     throw new Error(res.error);
   }
-  return applyBalances(
+  const historyRows: Transaction[] = [];
+  let historyComplete = true;
+  const warnings = [...(res.warnings ?? [])];
+  if (multi && fetchHistory) {
+    const latestStoredDate = previous.reduce((latest, row) => {
+      const parsed = Date.parse(row.date);
+      return Number.isFinite(parsed) ? Math.max(latest, parsed) : latest;
+    }, 0);
+    const since = new Date(
+      conn.historySyncedAt ?? conn.lastSyncedAt ?? latestStoredDate,
+    ).toISOString();
+    for (const network of networks) {
+      try {
+        const result = await fetchHistory({
+          data: {
+            connectionId: conn.id,
+            portfolioId: conn.portfolioId,
+            name: conn.name,
+            address: conn.address!,
+            network,
+            since,
+          },
+        });
+        historyRows.push(...result.rows);
+        historyComplete &&= result.complete;
+        if (!result.complete)
+          warnings.push(
+            `${chainById(network)?.name ?? network} transaction history is only partially indexed.`,
+          );
+      } catch {
+        historyComplete = false;
+        warnings.push(
+          `${chainById(network)?.name ?? network} transaction history couldn't be read.`,
+        );
+      }
+    }
+    if (historyRows.length) await save("transactions", historyRows);
+    for (const network of networks) {
+      if (!historyRows.some((t) => t.network === network) && !historyComplete)
+        warnings.push(
+          `${chainById(network)?.name ?? network} transaction history may be incomplete.`,
+        );
+    }
+    if (historyComplete) {
+      const next = { ...conn, historySyncedAt: Date.now() };
+      await save("connections", [next]);
+    }
+  }
+  const result = await applyBalances(
     conn,
     multi ? balancesForNetworks(res.balances, networks) : res.balances,
     res.failed ?? [],
     new Date().toISOString(),
-    res.warnings ?? [],
+    warnings,
   );
+  return { ...result, changed: result.changed + historyRows.length, failed: res.failed ?? [] };
 }
 
 /**
  * Changes which networks a 0x… wallet tracks. A removed network's transfers are removed
  * with it, so its balances stop counting; added networks are picked up by the next sync.
  */
-export async function setConnectionNetworks(conn: Connection, networks: string[]): Promise<Connection> {
+export async function setConnectionNetworks(
+  conn: Connection,
+  networks: string[],
+): Promise<Connection> {
   const rows = (await db.transactions.where("connectionId").equals(conn.id).toArray()).filter(
     (t) => !t.deleted,
   );

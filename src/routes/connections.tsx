@@ -26,7 +26,12 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { db, save } from "@/lib/db";
-import { providerName, shortAddress, connectionNetworks, chainById } from "@/lib/connection-catalog";
+import {
+  providerName,
+  shortAddress,
+  connectionNetworks,
+  chainById,
+} from "@/lib/connection-catalog";
 import { deleteConnection, syncConnection } from "@/lib/connection-sync";
 import type { Connection } from "@/lib/types";
 import { supportsExchange, exchangeScope } from "@/lib/exchange-providers";
@@ -34,7 +39,7 @@ import { fetchExchangeBalances } from "@/lib/exchange.functions";
 import { syncExchange } from "@/lib/exchange-sync";
 import { WalletNetworksDialog } from "@/components/connections/WalletNetworksDialog";
 import { ExchangeKeysDialog } from "@/components/connections/ExchangeKeysDialog";
-import { fetchWalletBalances } from "@/lib/wallet.functions";
+import { fetchWalletBalances, fetchWalletHistory } from "@/lib/wallet.functions";
 
 import { ProviderLogo, LogoStack, FEATURED } from "@/components/connections/ProviderLogo";
 import {
@@ -71,7 +76,10 @@ export const Route = createFileRoute("/connections")({
 });
 
 function ConnectionsPage() {
-  const connections = useLiveQuery(async () => (await db.connections.toArray()).filter((c) => !c.deleted), []);
+  const connections = useLiveQuery(
+    async () => (await db.connections.toArray()).filter((c) => !c.deleted),
+    [],
+  );
   const portfolios = useLiveQuery(() => db.portfolios.toArray(), []);
   const secrets = useLiveQuery(() => db.connectionSecrets.toCollection().primaryKeys(), []);
   const [flow, setFlow] = useState(false);
@@ -84,22 +92,32 @@ function ConnectionsPage() {
   const [keyConnection, setKeyConnection] = useState<Connection | null>(null);
   const { q = "", filter: rawFilter } = Route.useSearch();
   const navigate = Route.useNavigate();
-  const filter: ConnectionFilter = rawFilter === "wallets" || rawFilter === "exchanges" ? rawFilter : "all";
+  const filter: ConnectionFilter =
+    rawFilter === "wallets" || rawFilter === "exchanges" ? rawFilter : "all";
   const [batchIds, setBatchIds] = useState<string[]>([]);
   const [copied, setCopied] = useState<string | null>(null);
   const readExchange = useServerFn(fetchExchangeBalances);
   const readWallet = useServerFn(fetchWalletBalances);
+  const readWalletHistory = useServerFn(fetchWalletHistory);
   const sync = useMutation({
     mutationFn: (conn: Connection) =>
-      conn.kind === "EXCHANGE" ? syncExchange(conn, readExchange) : syncConnection(conn, readWallet),
+      conn.kind === "EXCHANGE"
+        ? syncExchange(conn, readExchange)
+        : syncConnection(conn, readWallet, readWalletHistory),
     onSuccess: (result) =>
       toast.success(
-        result.failed.length ? "Some networks couldn't be read. Check this wallet's status." : result.changed ? `Synced · ${result.changed} balance changes recorded` : "Synced · balances unchanged",
+        result.failed.length
+          ? "Some networks couldn't be read. Check this wallet's status."
+          : result.changed
+            ? `Synced · ${result.changed} balance changes recorded`
+            : "Synced · balances unchanged",
       ),
     onError: (e) => toast.error(e instanceof Error ? e.message : "Sync failed. Try again."),
   });
   const runSync = (conn: Connection) =>
-    conn.kind === "EXCHANGE" ? syncExchange(conn, readExchange) : syncConnection(conn, readWallet);
+    conn.kind === "EXCHANGE"
+      ? syncExchange(conn, readExchange)
+      : syncConnection(conn, readWallet, readWalletHistory);
   const contextFor = (conn: Connection) => ({
     hasPortfolio: !!portfolios?.some((p) => p.id === conn.portfolioId && !p.deleted),
     hasKeys: !!secrets?.includes(conn.id),
@@ -121,7 +139,9 @@ function ConnectionsPage() {
         );
         return {
           ok: results.filter((r) => r.status === "fulfilled" && !r.value.failed.length).length,
-          failed: results.filter((r) => r.status === "rejected" || (r.status === "fulfilled" && r.value.failed.length)).length,
+          failed: results.filter(
+            (r) => r.status === "rejected" || (r.status === "fulfilled" && r.value.failed.length),
+          ).length,
         };
       } finally {
         setBatchIds([]);
@@ -141,7 +161,9 @@ function ConnectionsPage() {
   const lastSync = Math.max(0, ...(connections ?? []).map((c) => c.lastSyncedAt ?? 0));
   const attention =
     connections?.filter(
-      (c) => c.lastError || (c.kind === "EXCHANGE" && supportsExchange(c.provider) && !secrets?.includes(c.id)),
+      (c) =>
+        c.lastError ||
+        (c.kind === "EXCHANGE" && supportsExchange(c.provider) && !secrets?.includes(c.id)),
     ).length ?? 0;
   const copyAddress = async (conn: Connection) => {
     if (!conn.address) return;
@@ -186,7 +208,9 @@ function ConnectionsPage() {
         </div>
         <div className="mt-3 grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
           <div className="min-w-0">
-            <h2 className="text-2xl font-extrabold tracking-tight sm:text-3xl">All your sources. One place.</h2>
+            <h2 className="text-2xl font-extrabold tracking-tight sm:text-3xl">
+              All your sources. One place.
+            </h2>
             <p className="mt-2 max-w-sm text-sm leading-relaxed text-muted-foreground">
               Read-only balances. Local data. A clearer view of what you own.
             </p>
@@ -243,7 +267,9 @@ function ConnectionsPage() {
           <div>
             <h2 className="text-base font-extrabold">
               Your connections{" "}
-              <span className="ml-1 text-sm font-medium text-muted-foreground">{connections?.length ?? 0}</span>
+              <span className="ml-1 text-sm font-medium text-muted-foreground">
+                {connections?.length ?? 0}
+              </span>
             </h2>
             <p className="mt-1 text-[11px] text-muted-foreground">
               {lastSync ? `Last activity ${relativeTime(lastSync, now)}` : "Ready when you are"}
@@ -274,7 +300,10 @@ function ConnectionsPage() {
                 aria-pressed={filter === tab.value}
                 onClick={() =>
                   void navigate({
-                    search: (prev) => ({ ...prev, filter: tab.value === "all" ? undefined : tab.value }),
+                    search: (prev) => ({
+                      ...prev,
+                      filter: tab.value === "all" ? undefined : tab.value,
+                    }),
                   })
                 }
                 className={cn(
@@ -295,7 +324,10 @@ function ConnectionsPage() {
               placeholder="Search sources…"
               value={q}
               onChange={(e) =>
-                void navigate({ search: (prev) => ({ ...prev, q: e.target.value || undefined }), replace: true })
+                void navigate({
+                  search: (prev) => ({ ...prev, q: e.target.value || undefined }),
+                  replace: true,
+                })
               }
               className="h-9 rounded-xl bg-card pl-9 pr-8 text-xs"
             />
@@ -303,7 +335,9 @@ function ConnectionsPage() {
               <button
                 aria-label="Clear search"
                 className="absolute right-2 top-2 text-muted-foreground"
-                onClick={() => void navigate({ search: (prev) => ({ ...prev, q: undefined }), replace: true })}
+                onClick={() =>
+                  void navigate({ search: (prev) => ({ ...prev, q: undefined }), replace: true })
+                }
               >
                 <X className="h-4 w-4" />
               </button>
@@ -337,12 +371,15 @@ function ConnectionsPage() {
           <div className="mt-4 rounded-2xl border border-dashed border-border p-8 text-center">
             <Search className="mx-auto h-6 w-6 text-muted-foreground" />
             <p className="mt-3 text-sm font-bold">No matching connections</p>
-            <p className="mt-1 text-xs text-muted-foreground">Try a different source name or filter.</p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Try a different source name or filter.
+            </p>
           </div>
         )}
         <div className="mt-4 space-y-3">
           {visible.map((conn) => {
-            const pending = (sync.isPending && sync.variables?.id === conn.id) || batchIds.includes(conn.id);
+            const pending =
+              (sync.isPending && sync.variables?.id === conn.id) || batchIds.includes(conn.id);
             const portfolio = portfolios?.find((p) => p.id === conn.portfolioId && !p.deleted);
             const ctx = contextFor(conn);
             const status = connectionStatus(conn, ctx, pending);
@@ -377,7 +414,11 @@ function ConnectionsPage() {
                           <span
                             className={cn(
                               "h-1.5 w-1.5 rounded-full",
-                              isWarning ? "bg-loss" : status === "synced" ? "bg-gain" : "bg-muted-foreground",
+                              isWarning
+                                ? "bg-loss"
+                                : status === "synced"
+                                  ? "bg-gain"
+                                  : "bg-muted-foreground",
                               pending && "animate-pulse",
                             )}
                           />
@@ -385,11 +426,16 @@ function ConnectionsPage() {
                         </span>
                       </div>
                       <p className="mt-1 text-xs text-muted-foreground">
-                        {providerName(conn.kind, conn.provider)} · {portfolio?.name ?? "Portfolio removed"}
+                        {providerName(conn.kind, conn.provider)} ·{" "}
+                        {portfolio?.name ?? "Portfolio removed"}
                       </p>
                     </div>
                   </div>
-                  {conn.ensName && <p className="mt-3 break-all text-xs font-semibold text-primary">{conn.ensName}</p>}
+                  {conn.ensName && (
+                    <p className="mt-3 break-all text-xs font-semibold text-primary">
+                      {conn.ensName}
+                    </p>
+                  )}
                   {conn.address && (
                     <div className="mt-4 flex items-center gap-2 rounded-lg bg-muted/50 px-3 py-2">
                       <span
@@ -403,7 +449,11 @@ function ConnectionsPage() {
                         onClick={() => void copyAddress(conn)}
                         className="rounded p-1 text-muted-foreground transition-colors hover:text-primary focus-visible:outline-2 focus-visible:outline-ring"
                       >
-                        {copied === conn.id ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                        {copied === conn.id ? (
+                          <Check className="h-3.5 w-3.5" />
+                        ) : (
+                          <Copy className="h-3.5 w-3.5" />
+                        )}
                       </button>
                       {explorerUrl(conn) && (
                         <a
@@ -418,9 +468,24 @@ function ConnectionsPage() {
                       )}
                     </div>
                   )}
-                  {connectionNetworks(conn).length > 0 && <div className="mt-3 flex flex-wrap gap-1.5" aria-label="Tracked networks">
-                    {connectionNetworks(conn).map((id) => <span key={id} className="flex items-center gap-1.5 rounded-full border border-border bg-muted/30 px-2 py-1 text-[10px]"><ProviderLogo group="chain" id={id} name={chainById(id)?.name ?? id} size="xs" />{chainById(id)?.name ?? id}</span>)}
-                  </div>}
+                  {connectionNetworks(conn).length > 0 && (
+                    <div className="mt-3 flex flex-wrap gap-1.5" aria-label="Tracked networks">
+                      {connectionNetworks(conn).map((id) => (
+                        <span
+                          key={id}
+                          className="flex items-center gap-1.5 rounded-full border border-border bg-muted/30 px-2 py-1 text-[10px]"
+                        >
+                          <ProviderLogo
+                            group="chain"
+                            id={id}
+                            name={chainById(id)?.name ?? id}
+                            size="xs"
+                          />
+                          {chainById(id)?.name ?? id}
+                        </span>
+                      ))}
+                    </div>
+                  )}
                   {conn.kind === "EXCHANGE" && (
                     <div className="mt-4 space-y-1.5">
                       <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
@@ -447,7 +512,9 @@ function ConnectionsPage() {
                         variant="secondary"
                         size="sm"
                         className="h-8 text-xs"
-                        disabled={busy || disconnect.isPending || edit.isPending || !canSync(conn, ctx)}
+                        disabled={
+                          busy || disconnect.isPending || edit.isPending || !canSync(conn, ctx)
+                        }
                         onClick={() => sync.mutate(conn)}
                       >
                         {pending ? (
@@ -458,7 +525,17 @@ function ConnectionsPage() {
                         Sync Now
                       </Button>
                     )}
-                    {connectionNetworks(conn).length > 0 && <Button variant="outline" size="sm" className="h-8 text-xs" disabled={busy || disconnect.isPending} onClick={() => setNetworkConnection(conn)}>Manage Networks</Button>}
+                    {connectionNetworks(conn).length > 0 && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="h-8 text-xs"
+                        disabled={busy || disconnect.isPending}
+                        onClick={() => setNetworkConnection(conn)}
+                      >
+                        Manage Networks
+                      </Button>
+                    )}
                     {conn.kind === "EXCHANGE" && supportsExchange(conn.provider) && (
                       <Button
                         variant="outline"
@@ -501,9 +578,13 @@ function ConnectionsPage() {
                   </div>
                   <p
                     className="mt-2 text-[10px] text-muted-foreground"
-                    title={conn.lastSyncedAt ? new Date(conn.lastSyncedAt).toLocaleString() : undefined}
+                    title={
+                      conn.lastSyncedAt ? new Date(conn.lastSyncedAt).toLocaleString() : undefined
+                    }
                   >
-                    {conn.lastSyncedAt ? `Updated ${relativeTime(conn.lastSyncedAt, now)}` : "No sync has run yet"}
+                    {conn.lastSyncedAt
+                      ? `Updated ${relativeTime(conn.lastSyncedAt, now)}`
+                      : "No sync has run yet"}
                   </p>
                 </div>
               </article>
@@ -514,11 +595,16 @@ function ConnectionsPage() {
       <div className="my-6 flex items-start gap-3 rounded-xl bg-muted/50 p-4">
         <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
         <p className="text-[11px] leading-relaxed text-muted-foreground">
-          Sync checks current balances, not past trades. Exchange secrets stay on this device; paired devices receive
-          connection details, never keys. Sync All refreshes every ready source, even those hidden by a filter.
+          Wallet sync imports indexed native and verified ERC-20 transfers plus current balances. It
+          does not reconstruct swaps or cost basis. Exchange secrets stay on this device; paired
+          devices receive connection details, never keys. Sync All refreshes every ready source,
+          even those hidden by a filter.
         </p>
       </div>
-      <WalletNetworksDialog connection={networkConnection} onClose={() => setNetworkConnection(null)} />
+      <WalletNetworksDialog
+        connection={networkConnection}
+        onClose={() => setNetworkConnection(null)}
+      />
       <ExchangeKeysDialog connection={keyConnection} onClose={() => setKeyConnection(null)} />
       <ConnectionFlow open={flow} onOpenChange={setFlow} initialStep={initialStep} />
       <Dialog
@@ -563,8 +649,8 @@ function ConnectionsPage() {
             <DialogTitle>Disconnect {deleting?.name}?</DialogTitle>
           </DialogHeader>
           <p className="text-sm leading-relaxed text-muted-foreground">
-            This removes the connection and any keys saved on this device. Imported transactions are kept unless you
-            choose to remove them below.
+            This removes the connection and any keys saved on this device. Imported transactions are
+            kept unless you choose to remove them below.
           </p>
           {deleting?.kind === "WALLET" && (
             <label className="flex items-start gap-3 text-sm">
@@ -578,10 +664,18 @@ function ConnectionsPage() {
             </label>
           )}
           <div className="flex justify-end gap-2">
-            <Button variant="outline" disabled={disconnect.isPending} onClick={() => setDeleting(null)}>
+            <Button
+              variant="outline"
+              disabled={disconnect.isPending}
+              onClick={() => setDeleting(null)}
+            >
               Cancel
             </Button>
-            <Button variant="destructive" disabled={disconnect.isPending} onClick={() => disconnect.mutate()}>
+            <Button
+              variant="destructive"
+              disabled={disconnect.isPending}
+              onClick={() => disconnect.mutate()}
+            >
               {disconnect.isPending ? "Disconnecting…" : "Disconnect"}
             </Button>
           </div>

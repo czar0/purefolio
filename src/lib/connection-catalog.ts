@@ -1,5 +1,6 @@
 /** Client-safe lists behind the Connections screens: chains, exchanges and brokers. */
 import type { Connection } from "./types";
+import { EVM_NETWORKS as EVM_CONFIG } from "./evm-networks";
 
 export type ChainFamily = "evm" | "bitcoin" | "solana" | "cardano";
 
@@ -13,15 +14,15 @@ export interface WalletChain {
 }
 
 export const WALLET_CHAINS: WalletChain[] = [
-  { id: "ethereum", name: "Ethereum", ticker: "ETH", family: "evm", placeholder: "0x…" },
+  ...EVM_CONFIG.map(({ id, name, ticker }) => ({
+    id,
+    name,
+    ticker,
+    family: "evm" as const,
+    placeholder: "0x…",
+  })),
   { id: "bitcoin", name: "Bitcoin", ticker: "BTC", family: "bitcoin", placeholder: "bc1…" },
   { id: "solana", name: "Solana", ticker: "SOL", family: "solana", placeholder: "Solana address" },
-  { id: "base", name: "Base", ticker: "ETH", family: "evm", placeholder: "0x…" },
-  { id: "arbitrum", name: "Arbitrum", ticker: "ARB", family: "evm", placeholder: "0x…" },
-  { id: "optimism", name: "Optimism", ticker: "OP", family: "evm", placeholder: "0x…" },
-  { id: "polygon", name: "Polygon", ticker: "POL", family: "evm", placeholder: "0x…" },
-  { id: "bsc", name: "BNB Chain", ticker: "BNB", family: "evm", placeholder: "0x…" },
-  { id: "avalanche", name: "Avalanche", ticker: "AVAX", family: "evm", placeholder: "0x…" },
   { id: "cardano", name: "Cardano", ticker: "ADA", family: "cardano", placeholder: "addr1…" },
 ];
 
@@ -51,10 +52,12 @@ export function isEvmNetwork(id: string): boolean {
 }
 
 /** Networks a 0x… wallet connection reads; older connections track the single chain they were added for. */
-export function connectionNetworks(conn: Pick<Connection, "kind" | "provider" | "networks">): string[] {
+export function connectionNetworks(
+  conn: Pick<Connection, "kind" | "provider" | "networks">,
+): string[] {
   if (conn.kind !== "WALLET" || chainById(conn.provider)?.family !== "evm") return [];
   if (conn.provider !== EVM_WALLET.id) return [conn.provider];
-  return EVM_NETWORKS.map((c) => c.id).filter((id) => conn.networks?.includes(id));
+  return (conn.networks ?? []).filter(isEvmNetwork);
 }
 
 /**
@@ -70,7 +73,8 @@ export function claimedNetworks(
   const key = address.trim().toLowerCase();
   for (const c of connections) {
     if (c.deleted || c.id === exceptId || c.address?.trim().toLowerCase() !== key) continue;
-    for (const network of connectionNetworks(c)) if (!claimed.has(network)) claimed.set(network, c.name);
+    for (const network of connectionNetworks(c))
+      if (!claimed.has(network)) claimed.set(network, c.name);
   }
   return claimed;
 }

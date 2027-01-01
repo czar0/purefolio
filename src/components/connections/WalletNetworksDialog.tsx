@@ -16,13 +16,11 @@ import {
 } from "@/lib/connection-sync";
 import { fetchWalletBalances } from "@/lib/wallet.functions";
 import { EVM_SOURCE_NOTICE } from "@/lib/wallet-sources";
+import { getCustomRpcs } from "@/lib/wallet-sources";
+import { RpcSourcesDialog } from "./RpcSourcesDialog";
 import type { Connection } from "@/lib/types";
-import {
-  NetworkSelector,
-  TransactionPreview,
-  useWalletScan,
-  WalletReadStatus,
-} from "./WalletReview";
+import { NetworkSelector, TransactionPreview, WalletReadStatus } from "./WalletReview";
+import { useWalletScan } from "./use-wallet-scan";
 
 export function WalletNetworksDialog({
   connection,
@@ -62,6 +60,8 @@ function NetworkForm({
 }) {
   const [consent, setConsent] = useState(false);
   const [error, setError] = useState("");
+  const [rpcDialog, setRpcDialog] = useState(false);
+  const [customRpcs, setCustomRpcs] = useState(getCustomRpcs);
   const read = useServerFn(fetchWalletBalances);
   const connections = useLiveQuery(() => db.connections.toArray(), []);
   const transactions = useLiveQuery(
@@ -79,6 +79,7 @@ function NetworkForm({
     claimed,
     initial,
     trackedWalletTokens(transactions ?? []),
+    customRpcs,
   );
   const legacy = conn.provider !== EVM_WALLET.id ? conn.provider : undefined;
   const existing = (transactions ?? []).map((t) =>
@@ -113,6 +114,9 @@ function NetworkForm({
     <div className="min-h-0 space-y-4 overflow-y-auto">
       <p className="text-sm font-semibold">{conn.name}</p>
       <p className="break-all font-mono text-xs text-muted-foreground">{conn.address}</p>
+      <Button size="sm" variant="outline" onClick={() => setRpcDialog(true)}>
+        Configure RPC sources
+      </Button>
       <div className="rounded-xl border border-border bg-muted/40 p-4 text-xs leading-relaxed text-muted-foreground">
         <p>
           Choose the networks this address tracks. Removing a network also removes its
@@ -191,6 +195,11 @@ function NetworkForm({
       >
         {change.isPending ? "Saving…" : "Save networks & changes"}
       </Button>
+      <RpcSourcesDialog
+        open={rpcDialog}
+        onOpenChange={setRpcDialog}
+        onSaved={() => setCustomRpcs(getCustomRpcs())}
+      />
     </div>
   );
 }

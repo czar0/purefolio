@@ -1,10 +1,11 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { EVM_WALLET, isEvmNetwork, isValidAddress } from "./connection-catalog";
-import { isEnsName } from "./wallet-sources";
+import { isEnsName, normalizeRpcUrl } from "./wallet-sources";
 import { resolveEnsAddress } from "./wallet-rpc.server";
 import type { WalletBalance } from "./types";
 import { getEvmWalletBalances, getWalletRead } from "./wallet-balances.server";
+import { readEvmHistory } from "./wallet-history.server";
 
 export type WalletBalancesResult =
   | { ok: true; balances: WalletBalance[]; failed?: string[]; warnings?: string[] }
@@ -33,7 +34,22 @@ export const fetchWalletBalances = createServerFn({ method: "POST" })
           .max(10000)
           .optional(),
         networks: z.array(z.string().min(1).max(20)).max(20).optional(),
-        customRpcs: z.record(z.string(), z.array(z.string().url())).optional(),
+        customRpcs: z
+          .record(
+            z.string().max(20),
+            z
+              .array(
+                z
+                  .string()
+                  .max(2048)
+                  .refine(
+                    (url) => normalizeRpcUrl(url) === url,
+                    "Use a public HTTPS RPC URL without credentials or fragments.",
+                  ),
+              )
+              .max(8),
+          )
+          .optional(),
       })
       .parse(d),
   )
@@ -57,7 +73,7 @@ export const fetchWalletBalances = createServerFn({ method: "POST" })
   });
 
 export const resolveWalletName = createServerFn({ method: "POST" })
-  .inputValidator((d) => z.object({ name: z.string().min(5).max(120) }).parse(d))
+  .validator((d) => z.object({ name: z.string().min(5).max(120) }).parse(d))
   .handler(
     async ({ data }): Promise<{ ok: true; address: string } | { ok: false; error: string }> => {
       if (!isEnsName(data.name)) return { ok: false, error: "Enter a valid .eth name." };
@@ -75,3 +91,19 @@ export const resolveWalletName = createServerFn({ method: "POST" })
       }
     },
   );
+
+export const fetchWalletHistory = createServerFn({ method: "POST" })
+  .validator((data) =>
+    z
+      .object({
+        connectionId: z.string().min(1).max(120),
+        portfolioId: z.string().min(1).max(120),
+        name: z.string().min(1).max(120),
+        address: z.string().regex(/^0x[0-9a-f]{40}$/i),
+        network: z.string().min(1).max(40),
+        since: z.string().datetime(),
+        maxPages: z.number().int().min(1).max(20).optional(),
+      })
+      .parse(data),
+  )
+  .handler(({ data }) => readEvmHistory(data, data.since, data.maxPages));
